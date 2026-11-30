@@ -219,3 +219,18 @@ export interface DashboardData {
   boards: DashboardBoard[]
   due: HomeCard[]
 }
+
+/** A card as a link target: enough to show its title and open it. */
+export interface CardRef {
+  id: string
+  title: string
+  column_title: string
+  board_id: string
+  board_title: string
+  workspace_id: string | null
+}
+
+export interface Backlink extends CardRef {
+  /** The linking block's text, with the link shown as this card's title. */
+  snippet: string
+}

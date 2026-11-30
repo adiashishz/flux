@@ -5,7 +5,15 @@ from .columns import BoardColumnCreateView, ColumnDetailView, ColumnMoveView
 from .home import HomeView
 from .dashboard import DashboardView
 from .tags import TagDetailView, TagListView
-from .cards import ColumnCardCreateView, CardDetailView, CardMoveView, PinnedCardListView, SearchView
+from .cards import (
+    CardBacklinksView,
+    CardDetailView,
+    CardLookupView,
+    CardMoveView,
+    ColumnCardCreateView,
+    PinnedCardListView,
+    SearchView,
+)
 
 urlpatterns = [
     path("home/", HomeView.as_view(), name="home"),
@@ -22,6 +30,8 @@ urlpatterns = [
     path("columns/<uuid:pk>/move/", ColumnMoveView.as_view(), name="column-move"),
     path("columns/<uuid:pk>/cards/", ColumnCardCreateView.as_view(), name="column-card-create"),
     path("cards/pinned/", PinnedCardListView.as_view(), name="card-pinned-list"),
+    path("cards/lookup/", CardLookupView.as_view(), name="card-lookup"),
+    path("cards/<uuid:pk>/backlinks/", CardBacklinksView.as_view(), name="card-backlinks"),
     path("cards/<uuid:pk>/", CardDetailView.as_view(), name="card-detail"),
     path("cards/<uuid:pk>/move/", CardMoveView.as_view(), name="card-move"),
     path("search/", SearchView.as_view(), name="search"),

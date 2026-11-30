@@ -7,6 +7,28 @@ import type { BoardDetail } from "@/types"
 export const cardKeys = {
   detail: (id: string) => ["cards", id] as const,
   pinned: ["cards", "pinned"] as const,
+  lookup: (ids: string[]) => ["cards", "lookup", ...ids] as const,
+  backlinks: (id: string) => ["cards", "backlinks", id] as const,
+}
+
+/** Current titles for the cards a note links to. */
+export function useCardLookup(ids: string[]) {
+  const sorted = [...ids].sort()
+  return useQuery({
+    queryKey: cardKeys.lookup(sorted),
+    queryFn: () => cardsApi.lookupCards(sorted),
+    enabled: sorted.length > 0,
+    staleTime: 30_000,
+  })
+}
+
+export function useBacklinks(id: string | null) {
+  return useQuery({
+    queryKey: cardKeys.backlinks(id ?? ""),
+    queryFn: () => cardsApi.getBacklinks(id!),
+    enabled: !!id,
+    staleTime: 0,
+  })
 }
 
 export function usePinnedCards() {
@@ -40,6 +62,9 @@ export function useUpdateCard(boardId?: string) {
       cardsApi.updateCard(id, data),
     onSuccess: (updatedCard, { id, data }) => {
       qc.setQueryData(cardKeys.detail(id), updatedCard)
+      // Titles shown in links and "Linked from" lists may have changed.
+      qc.invalidateQueries({ queryKey: ["cards", "lookup"] })
+      qc.invalidateQueries({ queryKey: ["cards", "backlinks"] })
       invalidateSummaries(qc)
       // The sidebar's Pinned list shows titles and due dates too.
       if ("pinned" in data || "title" in data || "due_date" in data) {

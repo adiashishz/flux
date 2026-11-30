@@ -1,8 +1,10 @@
+import uuid
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.workspace.models import Card, Column, Tag
-from apps.workspace.services.note_content import checklist_counts, preview_text
+from apps.workspace.models import Card, CardLink, Column, Tag
+from apps.workspace.services.note_content import checklist_counts, linked_card_ids, preview_text
 
 
 class CardService:
@@ -62,7 +64,24 @@ class CardService:
             update_fields += ["content_preview", "checklist_done", "checklist_total"]
 
         card.save(update_fields=[*update_fields, "updated_at"])
+        if "content_markdown" in fields:
+            CardService._sync_links(card)
         return card
+
+    @staticmethod
+    def _sync_links(card):
+        """Make CardLink rows match the [[links]] in the note (unknown ids and self-links are ignored)."""
+        wanted = set()
+        for card_id in linked_card_ids(card.content_markdown):
+            try:
+                wanted.add(uuid.UUID(card_id))
+            except ValueError:
+                continue
+        wanted.discard(card.id)
+        wanted = set(Card.objects.filter(id__in=wanted).values_list("id", flat=True))
+        current = set(CardLink.objects.filter(source=card).values_list("target_id", flat=True))
+        CardLink.objects.filter(source=card, target_id__in=current - wanted).delete()
+        CardLink.objects.bulk_create([CardLink(source=card, target_id=t) for t in wanted - current])
 
     @staticmethod
     @transaction.atomic

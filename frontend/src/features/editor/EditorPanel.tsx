@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CheckSquare,
   Tag as TagIcon,
+  Link2,
   ChevronDown,
   ChevronLeft,
   Clock,
@@ -16,7 +17,19 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useUIStore } from "@/store/ui"
-import { useCard, useDeleteCard, useMoveCard, useUpdateCard } from "@/hooks/queries/useCards"
+import {
+  useBacklinks,
+  useCard,
+  useCardLookup,
+  useCreateCard,
+  useDeleteCard,
+  useMoveCard,
+  useUpdateCard,
+} from "@/hooks/queries/useCards"
+import { useOpenCard } from "@/hooks/useOpenCard"
+import * as cardsApi from "@/services/cardsApi"
+import { NoteLinkContext } from "./extensions/noteLinkContext"
+import type { LinkProvider } from "./extensions/LinkSuggestion"
 import { useBoard } from "@/hooks/queries/useBoards"
 import { useCurrentBoardId } from "@/hooks/useCurrentBoardId"
 import { useDebounce } from "@/hooks/useDebounce"
@@ -34,8 +47,8 @@ import { TipTapEditor } from "./components/TipTapEditor"
 import { DueDatePicker } from "./components/DueDatePicker"
 import { TagPicker } from "@/features/tags/TagPicker"
 import { useCreateTag, useTags, useUpdateTag } from "@/hooks/queries/useTags"
-import { checklistStats, parseNoteJSON, readingMinutes, wordCount, type ChecklistStats } from "./noteStats"
-import type { BoardDetail, CardDetail } from "@/types"
+import { checklistStats, linkedCardIds, parseNoteJSON, readingMinutes, wordCount, type ChecklistStats } from "./noteStats"
+import type { Backlink, BoardDetail, CardDetail } from "@/types"
 
 const SAVE_DELAY_MS = 800
 
@@ -51,6 +64,7 @@ export function EditorPanel() {
   const selectedCardId = useUIStore((s) => s.selectedCardId)
   const boardId = useCurrentBoardId() ?? ""
   const focus = mode === "focus"
+  const [linkedIds, setLinkedIds] = useState<string[]>([])
 
   const { data: card } = useCard(selectedCardId)
   const { data: board } = useBoard(boardId)
@@ -58,6 +72,32 @@ export function EditorPanel() {
   const { mutate: updateCard } = update
   const { mutate: deleteCard } = useDeleteCard(boardId)
   const { mutate: moveCard, isPending: moving } = useMoveCard(boardId)
+  const { mutateAsync: createCardAsync } = useCreateCard(boardId)
+  const openCard = useOpenCard()
+  const { data: linkedCards, isLoading: linksLoading } = useCardLookup(linkedIds)
+  const { data: backlinks = [] } = useBacklinks(open ? selectedCardId : null)
+  const linkCards = useMemo(
+    () => (linksLoading ? undefined : new Map((linkedCards ?? []).map((c) => [c.id, c]))),
+    [linkedCards, linksLoading]
+  )
+
+  /** Search and create for [[ links; a ref so the editor (created once per card) always sees the latest. */
+  const linkProvider = useRef<LinkProvider | null>(null)
+  linkProvider.current = card
+    ? {
+        currentCardId: card.id,
+        columnTitle: card.column_title,
+        search: cardsApi.searchTitles,
+        createCard: (title) => createCardAsync({ columnId: card.column_id, title }),
+      }
+    : null
+
+  function noteChanged(raw: string) {
+    const doc = parseNoteJSON(raw)
+    setChecklist(checklistStats(doc))
+    setLinkedIds(linkedCardIds(doc))
+  }
+
   const { data: allTags = [] } = useTags()
   const { mutateAsync: createTag } = useCreateTag()
   const { mutate: updateTag } = useUpdateTag()
@@ -103,7 +143,7 @@ export function EditorPanel() {
     savedTitle.current = card.title
     savedDescription.current = card.description ?? ""
     savedContent.current = card.content_markdown
-    setChecklist(checklistStats(parseNoteJSON(card.content_markdown)))
+    noteChanged(card.content_markdown)
     const t = setTimeout(() => { initialized.current = true }, 0)
     return () => clearTimeout(t)
   }, [card?.id])
@@ -122,12 +162,12 @@ export function EditorPanel() {
     liveContent.current = json
     setContent(json)
     setPlainText(text)
-    setChecklist(checklistStats(parseNoteJSON(json)))
+    noteChanged(json)
   }
 
   function handleContentLoad(json: string, text: string) {
     setPlainText(text)
-    setChecklist(checklistStats(parseNoteJSON(json)))
+    noteChanged(json)
   }
 
   function commitTitle() {
@@ -291,13 +331,18 @@ export function EditorPanel() {
             <hr className="mt-6 mb-6.5 border-0 border-t border-border-subtle" />
 
             <div className={focus ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
-              <TipTapEditor
-                key={card.id}
-                value={card.content_markdown}
-                onChange={handleContentChange}
-                onLoad={handleContentLoad}
-              />
+<NoteLinkContext.Provider value={{ cards: linkCards, onOpen: openCard }}>
+                <TipTapEditor
+                  key={card.id}
+                  value={card.content_markdown}
+                  onChange={handleContentChange}
+                  onLoad={handleContentLoad}
+                  linkProvider={linkProvider}
+                />
+              </NoteLinkContext.Provider>
             </div>
+
+            {backlinks.length > 0 && <Backlinks items={backlinks} targetTitle={card.title} onOpen={openCard} />}
           </article>
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-text-3">
@@ -322,6 +367,7 @@ export function EditorPanel() {
           <div className="flex items-center gap-3.5 rounded-full border border-border bg-sidebar/95 px-3.5 py-1.5 text-xs text-text-3 backdrop-blur-sm">
             <span>{words} {words === 1 ? "word" : "words"}</span>
             <span>~{readingMinutes(words)} min read</span>
+            <span><Kbd>[[</Kbd> link a note</span>
             <span><Kbd>{MOD_KEY}⇧F</Kbd> exit focus</span>
           </div>
         </div>
@@ -498,6 +544,54 @@ function SaveIndicator({ state }: { state: SaveState }) {
     <span role="status" className="mr-1.5 inline-flex items-center gap-1.5 text-[12.5px] text-text-3">
       {state === "saved" && <Check size={13} strokeWidth={2.2} className="text-success" aria-hidden="true" />}
       {state === "saving" ? "Saving…" : state === "error" ? <span className="text-danger">Couldn't save</span> : "Saved"}
+    </span>
+  )
+}
+
+function Backlinks({
+  items,
+  targetTitle,
+  onOpen,
+}: {
+  items: Backlink[]
+  targetTitle: string
+  onOpen: (card: Backlink) => void
+}) {
+  return (
+    <section aria-labelledby="backlinks-h" className="mt-11 flex flex-col gap-2 border-t border-border-subtle pt-4.5">
+      <h2 id="backlinks-h" className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-text-3">
+        <Link2 size={14} aria-hidden="true" />
+        Linked from {items.length} {items.length === 1 ? "note" : "notes"}
+      </h2>
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => onOpen(item)}
+          className="flex flex-col gap-0.75 rounded-[10px] border border-border px-3 py-2.5 text-left transition-colors hover:bg-hover"
+        >
+          <span className="text-sm font-[550] text-text">
+            {item.title}{" "}
+            <span className="text-[12.5px] font-normal text-text-3">
+              · {item.board_title} · {item.column_title}
+            </span>
+          </span>
+          {item.snippet && <Snippet text={item.snippet} highlight={targetTitle} />}
+        </button>
+      ))}
+    </section>
+  )
+}
+
+/** The linking sentence, with this card's title shown as a link chip. */
+function Snippet({ text, highlight }: { text: string; highlight: string }) {
+  const at = text.indexOf(highlight)
+  if (at < 0) return <span className="text-[13px] leading-normal text-text-2">{text}</span>
+  return (
+    <span className="text-[13px] leading-normal text-text-2">
+      {text.slice(0, at)}
+      <span className="rounded-[4px] bg-brand-soft px-1 text-brand-ink">{highlight}</span>
+      {text.slice(at + highlight.length)}
     </span>
   )
 }

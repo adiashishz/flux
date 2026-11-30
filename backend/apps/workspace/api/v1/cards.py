@@ -4,9 +4,11 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from apps.workspace.models import Column, Card
-from apps.workspace.selectors.card_selectors import list_pinned_cards
+from apps.workspace.selectors.card_selectors import backlinks, list_pinned_cards, lookup_cards
 from apps.workspace.serializers.card_serializers import (
+    BacklinkSerializer,
     CardDetailSerializer,
+    CardRefSerializer,
     CardMoveSerializer,
     CardSerializer,
     PinnedCardSerializer,
@@ -55,6 +57,23 @@ class CardDetailView(APIView):
         card = self._get_card(pk)
         CardService.delete_card(card.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CardLookupView(APIView):
+    """GET /cards/lookup/?ids=a,b — current titles for linked cards."""
+
+    def get(self, request):
+        ids = [value for value in request.query_params.get("ids", "").split(",") if value]
+        return Response(CardRefSerializer(lookup_cards(ids), many=True).data)
+
+
+class CardBacklinksView(APIView):
+    def get(self, request, pk):
+        try:
+            card = Card.objects.get(id=pk)
+        except Card.DoesNotExist:
+            raise Http404
+        return Response(BacklinkSerializer(backlinks(card), many=True, context={"target": card}).data)
 
 
 class PinnedCardListView(APIView):

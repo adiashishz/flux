@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from apps.workspace.models import Card, Tag
+from apps.workspace.services.note_content import link_snippet
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -55,3 +56,29 @@ class CardMoveSerializer(serializers.Serializer):
     source_column_id = serializers.UUIDField()
     destination_column_id = serializers.UUIDField()
     destination_index = serializers.IntegerField(min_value=0)
+
+
+class CardRefSerializer(serializers.ModelSerializer):
+    """Enough about a card to show it as a link and open it from anywhere."""
+
+    column_title = serializers.CharField(source="column.title", read_only=True)
+    board_id = serializers.UUIDField(source="column.board_id", read_only=True)
+    board_title = serializers.CharField(source="column.board.title", read_only=True)
+    workspace_id = serializers.UUIDField(source="column.board.workspace_id", read_only=True, allow_null=True)
+
+    class Meta:
+        model = Card
+        fields = ["id", "title", "column_title", "board_id", "board_title", "workspace_id"]
+        read_only_fields = fields
+
+
+class BacklinkSerializer(CardRefSerializer):
+    snippet = serializers.SerializerMethodField()
+
+    class Meta(CardRefSerializer.Meta):
+        fields = [*CardRefSerializer.Meta.fields, "snippet"]
+        read_only_fields = fields
+
+    def get_snippet(self, source):
+        target = self.context["target"]
+        return link_snippet(source.content_markdown, str(target.id), target.title)

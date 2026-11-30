@@ -62,6 +62,8 @@ class Command(BaseCommand):
                     board, today, ages, tags, board_id=demo_id("board", board["title"]), position=start + offset * 1000
                 )
 
+            self.resolve_links(list(ages))
+
             # Backdate last-edited times last, after every save has stamped "now".
             now = timezone.now()
             for card_id, age in ages.items():
@@ -71,6 +73,24 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Seeded {len(WORKSPACES)} workspaces, {boards} boards and {len(ages)} cards.")
         )
+
+    @staticmethod
+    def resolve_links(card_ids):
+        """Demo notes link to other demo cards by title; now that they exist, point the links at their ids."""
+        cards = Card.objects.filter(id__in=card_ids)
+        by_title = {card.title: str(card.id) for card in cards}
+
+        def walk(node):
+            if node.get("type") == "noteLink" and "demoTitle" in node.get("attrs", {}):
+                attrs = node["attrs"]
+                attrs["cardId"] = by_title.get(attrs.pop("demoTitle"))
+            for child in node.get("content") or []:
+                walk(child)
+
+        for card in cards.filter(content_markdown__contains='"demoTitle"'):
+            note = json.loads(card.content_markdown)
+            walk(note)
+            CardService.update_card(card.id, content_markdown=json.dumps(note))
 
     @staticmethod
     def clear():

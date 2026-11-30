@@ -39,6 +39,16 @@ def todo(*items):
     }
 
 
+def link(title):
+    """A [[link]] to another demo card by title; seed_demo swaps in the card id once it exists."""
+    return {"type": "noteLink", "attrs": {"cardId": None, "label": title, "demoTitle": title}}
+
+
+def para(*parts):
+    """A paragraph mixing text and links: para("Quotes come from ", link("Beta feedback synthesis"), ".")"""
+    return {"type": "paragraph", "content": [text(part) if isinstance(part, str) else part for part in parts]}
+
+
 def quote(value):
     return {"type": "blockquote", "content": [p(value)]}
 
@@ -62,8 +72,9 @@ TAGS = {"Research": "blue", "Launch": "purple", "Copy": "green", "Design": "ambe
 
 LAUNCH_ANNOUNCEMENT = doc(
     h("The angle"),
-    p("Lead with the problem people already feel: notes in one app, tasks in another, and nothing that "
-      "connects the two. Flux keeps the thinking next to the work. Quotes come from the beta feedback synthesis."),
+    para("Lead with the problem people already feel: notes in one app, tasks in another, and nothing that "
+         "connects the two. Flux keeps the thinking next to the work. Quotes come from ",
+         link("Beta feedback synthesis"), "."),
     ul(
         "Open on the moment of switching apps mid-thought",
         "Show a card turning into a full note in one click",
@@ -112,6 +123,7 @@ PRESS_KIT = doc(
 
 RELEASE_NOTES = doc(
     h("Flux 2.0"),
+    para("The full story is in ", link("Write launch announcement"), "; keep these notes short."),
     ul(
         "Semantic search: find cards by what they mean",
         "Ask AI: an assistant that can read and change your boards",
@@ -177,6 +189,7 @@ WEEKLY_PLAN = doc(
         "Thu — finish the launch announcement before the newsletter",
         "Fri — pick a landing page direction",
     ),
+    para("Thu: finish ", link("Write launch announcement"), " before the newsletter."),
     h("Next week"),
     ul("Press kit", "Onboarding emails", "Hiring: second-round interviews"),
 )

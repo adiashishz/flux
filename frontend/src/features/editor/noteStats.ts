@@ -1,4 +1,4 @@
-interface JSONNode {
+export interface JSONNode {
   type?: string
   attrs?: Record<string, unknown>
   content?: JSONNode[]
@@ -42,4 +42,16 @@ export function wordCount(text: string): number {
 /** Reading time in whole minutes at ~230 words a minute, never less than 1. */
 export function readingMinutes(words: number): number {
   return Math.max(1, Math.round(words / 230))
+}
+
+/** Ids of the cards a note links to ([[links]]), in order, without duplicates. */
+export function linkedCardIds(doc: JSONNode | null | undefined): string[] {
+  const ids: string[] = []
+  const walk = (node: JSONNode) => {
+    const id = node.attrs?.cardId
+    if (node.type === "noteLink" && typeof id === "string" && !ids.includes(id)) ids.push(id)
+    node.content?.forEach(walk)
+  }
+  if (doc) walk(doc)
+  return ids
 }
