@@ -16,7 +16,7 @@ Server-Sent Events ◄── text · tool_call · tool_result · confirmation_re
 ```
 
 - **Stateless server.** The client sends the text turns of the conversation (newest 20, max 4000 characters each) on every request. Tool-use blocks are not stored between requests, so the model re-reads the board with tools when it needs to.
-- **Tools** (`apps/ai/tools.py`): `list_boards`, `get_board`, `search_cards` (the Phase 1 semantic search), `create_card`, `update_card` (title and description only, never the notes), `move_card` (finds the source column itself), `delete_card`.
+- **Tools** (`apps/ai/tools.py`): `list_boards`, `get_board`, `search_cards` (the Phase 1 semantic search), `create_card`, `update_card` (title, description, due date as `YYYY-MM-DD` or an empty string to clear, and pin; never the notes), `move_card` (finds the source column itself), `delete_card`.
 - **Deleting is never automatic.** `delete_card` only returns `requires_confirmation`. The loop emits `confirmation_required`, and the panel shows Delete and Keep buttons. Delete calls the normal `DELETE /cards/:id/` endpoint, so a person always makes the final call.
 - **Errors the model can fix** (bad ids, missing fields, service validation errors) go back to it as `is_error` tool results instead of failing the request.
 - **Limits:** `AI_MAX_ITERATIONS` (default 6), `AI_MAX_TOKENS` (default 2048), `AI_RATE_LIMIT` (default `20/min`, per process cache), request validation in `ChatRequestSerializer`.

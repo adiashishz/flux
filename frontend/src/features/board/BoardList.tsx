@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { Plus, SlidersHorizontal, Kanban, List, Calendar, MoreVertical, Pencil, Trash2 } from "lucide-react"
+import { useUIStore } from "@/store/ui"
+import { Plus, Kanban, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import {
   DndContext,
@@ -30,12 +31,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const VIEWS = [
-  { label: "Kanban", icon: Kanban },
-  { label: "List", icon: List },
-  { label: "Calendar", icon: Calendar },
-] as const
-
 interface SortableBoardCardProps {
   board: Board
   href: string
@@ -56,18 +51,14 @@ function SortableBoardCard({ board, href, onEdit, onDelete, isDraggingOverlay }:
       {...attributes}
       {...listeners}
       onClick={() => navigate(href)}
+      onKeyDown={(e) => { if (e.key === "Enter") navigate(href) }}
+      aria-label={board.title}
       className={cn(
-        "relative flex flex-col items-start p-5 h-36 bg-white rounded-xl border border-[#E2E8F0] shadow-sm hover:shadow-md hover:border-[#0D9488]/30 transition-all cursor-pointer",
+        "relative flex h-40 cursor-pointer flex-col items-start rounded-[14px] border border-border bg-surface p-4 shadow-[0_1px_2px_rgba(28,28,26,0.04)] outline-none transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring",
         (isDragging || isDraggingOverlay) && "opacity-40"
       )}
     >
-      <p className="font-semibold text-[#0F172A] text-sm pr-6">{board.title}</p>
-      <p className="flex-1 mt-2 text-xs text-[#94A3B8] line-clamp-2">
-        {board.description || "No description"}
-      </p>
-      <p className="text-xs text-[#94A3B8] mt-auto pt-2">
-        {board.column_count} columns · Updated {relativeTime(board.updated_at)}
-      </p>
+      <BoardCardBody board={board} />
 
       <div
         className="absolute top-3 right-3"
@@ -75,20 +66,18 @@ function SortableBoardCard({ board, href, onEdit, onDelete, isDraggingOverlay }:
         onPointerDown={(e) => e.stopPropagation()}
       >
         <DropdownMenu>
-          <DropdownMenuTrigger className="p-1 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
-            <MoreVertical size={14} />
+          <DropdownMenuTrigger
+            aria-label={`${board.title} options`}
+            className="grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
+          >
+            <MoreHorizontal size={15} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="w-36">
             <DropdownMenuItem onClick={() => onEdit(board)}>
-              <Pencil size={13} className="mr-2" />
-              Edit
+              <Pencil /> Edit
             </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => onDelete(board.id)}
-              className="text-red-600 focus:text-red-600"
-            >
-              <Trash2 size={13} className="mr-2" />
-              Delete
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(board.id)}>
+              <Trash2 /> Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -97,16 +86,27 @@ function SortableBoardCard({ board, href, onEdit, onDelete, isDraggingOverlay }:
   )
 }
 
+function BoardCardBody({ board }: { board: Board }) {
+  return (
+    <>
+      <span aria-hidden="true" className="mb-3 grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
+        <Kanban size={16} />
+      </span>
+      <p className="pr-8 text-sm font-[550] text-text">{board.title}</p>
+      <p className="mt-1 line-clamp-2 flex-1 text-[13px] leading-normal text-text-2">
+        {board.description || <span className="text-text-4">No description</span>}
+      </p>
+      <p className="mt-auto pt-2 text-xs text-text-3">
+        {board.column_count} {board.column_count === 1 ? "column" : "columns"} · Updated {relativeTime(board.updated_at)}
+      </p>
+    </>
+  )
+}
+
 function BoardCardOverlay({ board }: { board: Board }) {
   return (
-    <div className="relative flex flex-col items-start p-5 h-36 bg-white rounded-xl border border-[#0D9488]/40 shadow-xl cursor-grabbing rotate-1 opacity-95 w-full">
-      <p className="font-semibold text-[#0F172A] text-sm pr-6">{board.title}</p>
-      <p className="flex-1 mt-2 text-xs text-[#94A3B8] line-clamp-2">
-        {board.description || "No description"}
-      </p>
-      <p className="text-xs text-[#94A3B8] mt-auto pt-2">
-        {board.column_count} columns · Updated {relativeTime(board.updated_at)}
-      </p>
+    <div className="relative flex h-40 w-full rotate-1 cursor-grabbing flex-col items-start rounded-[14px] border border-border-strong bg-surface p-4 opacity-95 shadow-xl">
+      <BoardCardBody board={board} />
     </div>
   )
 }
@@ -115,9 +115,9 @@ export function BoardList() {
   const { workspaceId } = useParams<{ workspaceId?: string }>()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingBoard, setEditingBoard] = useState<Board | null>(null)
-  const [activeView, setActiveView] = useState<string>("Kanban")
   const [activeBoard, setActiveBoard] = useState<Board | null>(null)
 
+  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const { mutate: deleteBoard } = useDeleteBoard()
   const { mutate: moveBoard } = useMoveBoard(workspaceId)
   const qc = useQueryClient()
@@ -176,51 +176,48 @@ export function BoardList() {
   usePageTitle(title)
 
   return (
-    <div className="flex flex-col h-full bg-[#E2E8F0]">
-      <div className="flex-1 overflow-y-auto p-8">
-        <h1 className="text-xl font-bold text-[#0F172A] mb-5">{title}</h1>
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <h2 className="text-lg font-semibold text-[#0F172A]">All Boards</h2>
-            <div className="flex items-center gap-1">
-              {VIEWS.map(({ label, icon: Icon }) => (
-                <button
-                  key={label}
-                  onClick={() => setActiveView(label)}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border-b-2 transition-colors",
-                    activeView === label
-                      ? "border-[#0D9488] text-[#0D9488]"
-                      : "border-transparent text-slate-500 hover:text-slate-700"
-                  )}
-                >
-                  <Icon size={14} />
-                  {label}
-                </button>
-              ))}
-            </div>
+    <div className="flex h-full flex-col bg-bg">
+      <div className="flex-1 overflow-y-auto">
+        <div className={cn("mx-auto w-full max-w-[1120px] pt-14 pb-16", sidebarOpen ? "px-10" : "px-16")}>
+        <header className="mb-7 flex flex-wrap items-end gap-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">{title}</h1>
+            <p className="text-[15px] text-text-2">
+              {isLoading
+                ? "\u00a0"
+                : isWorkspaceMode
+                  ? `${boards.length} ${boards.length === 1 ? "board" : "boards"}`
+                  : `${boards.length} ${boards.length === 1 ? "board that isn't" : "boards that aren't"} in a workspace`}
+            </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#CBD5E1] bg-white text-sm text-slate-600 hover:bg-slate-50 transition-colors">
-              <SlidersHorizontal size={14} />
-              Filters
-            </button>
-            <button
-              onClick={() => setDialogOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0D9488] text-white text-sm font-medium hover:bg-[#0F766E] transition-colors"
-            >
-              <Plus size={14} />
-              New Board
-            </button>
-          </div>
-        </div>
+          <button
+            onClick={() => setDialogOpen(true)}
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-opacity hover:opacity-90"
+          >
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            New board
+          </button>
+        </header>
 
         {isLoading ? (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-28 bg-white rounded-xl border border-[#E2E8F0] animate-pulse" />
+              <div key={i} className="h-40 animate-pulse rounded-[14px] border border-border bg-surface" />
             ))}
+          </div>
+        ) : boards.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-[14px] border border-dashed border-border-strong px-6 py-14 text-center">
+            <span aria-hidden="true" className="grid size-10 place-items-center rounded-[10px] bg-brand-soft text-brand">
+              <Kanban size={20} />
+            </span>
+            <p className="text-[15px] font-medium text-text">No boards yet</p>
+            <p className="max-w-sm text-[13px] text-text-2">Boards hold columns of cards, and every card can grow into a full note.</p>
+            <button
+              onClick={() => setDialogOpen(true)}
+              className="mt-1 flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-text hover:bg-hover"
+            >
+              <Plus size={14} aria-hidden="true" /> Create a board
+            </button>
           </div>
         ) : (
           <DndContext
@@ -230,7 +227,7 @@ export function BoardList() {
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={boards.map(b => b.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
                 {boards.map((board) => (
                   <SortableBoardCard
                     key={board.id}
@@ -249,6 +246,7 @@ export function BoardList() {
             </DragOverlay>
           </DndContext>
         )}
+        </div>
       </div>
 
       <CreateBoardDialog

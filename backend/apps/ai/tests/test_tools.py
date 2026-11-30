@@ -78,6 +78,40 @@ def test_update_card_changes_title_and_description():
     assert card.title == "New"
 
 
+def test_update_card_sets_and_clears_the_due_date():
+    card = CardFactory()
+    ok, data = run_tool("update_card", {"card_id": str(card.id), "due_date": "2026-12-04"})
+    assert ok and data["due_date"] == "2026-12-04"
+    ok, data = run_tool("update_card", {"card_id": str(card.id), "due_date": ""})
+    assert ok and data["due_date"] is None
+    card.refresh_from_db()
+    assert card.due_date is None
+
+
+def test_update_card_rejects_a_bad_due_date():
+    card = CardFactory()
+    ok, data = run_tool("update_card", {"card_id": str(card.id), "due_date": "Friday"})
+    assert not ok and "YYYY-MM-DD" in data["error"]
+
+
+def test_update_card_pins_and_unpins():
+    card = CardFactory()
+    ok, data = run_tool("update_card", {"card_id": str(card.id), "pinned": True})
+    assert ok and data["pinned"] is True
+    ok, data = run_tool("update_card", {"card_id": str(card.id), "pinned": "yes"})
+    assert not ok and "true or false" in data["error"]
+
+
+def test_get_board_shows_due_dates_and_pins():
+    card = CardFactory()
+    run_tool("update_card", {"card_id": str(card.id), "due_date": "2026-12-04", "pinned": True})
+    ok, data = run_tool("get_board", {"board_id": str(card.column.board_id)})
+    assert ok
+    assert data["columns"][0]["cards"][0] == {
+        "card_id": str(card.id), "title": card.title, "due_date": "2026-12-04", "pinned": True,
+    }
+
+
 def test_update_card_needs_something_to_change():
     card = CardFactory()
     ok, data = run_tool("update_card", {"card_id": str(card.id)})

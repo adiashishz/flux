@@ -1,13 +1,14 @@
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from apps.workspace.models import Card, Column
+from apps.workspace.services.note_content import checklist_counts, preview_text
 
 
 class CardService:
     POSITION_STEP = 1000
     REBALANCE_THRESHOLD = 10
-    PREVIEW_LENGTH = 200
-    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position")
+    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned")
 
     @staticmethod
     @transaction.atomic
@@ -34,13 +35,24 @@ class CardService:
         if unknown:
             raise ValidationError({field: "This field cannot be updated." for field in unknown})
 
+        update_fields = []
+        if "pinned" in fields:
+            pinned = bool(fields.pop("pinned"))
+            if pinned and card.pinned_at is None:
+                card.pinned_at = timezone.now()
+            elif not pinned:
+                card.pinned_at = None
+            update_fields.append("pinned_at")
+
         for name, value in fields.items():
             setattr(card, name, value)
+        update_fields.extend(fields)
 
-        update_fields = list(fields)
         if "content_markdown" in fields:
-            card.content_preview = fields["content_markdown"][: CardService.PREVIEW_LENGTH]
-            update_fields.append("content_preview")
+            # The note is TipTap JSON: the preview is its plain text, and its checklist feeds the card's n/m.
+            card.content_preview = preview_text(card.content_markdown)
+            card.checklist_done, card.checklist_total = checklist_counts(card.content_markdown)
+            update_fields += ["content_preview", "checklist_done", "checklist_total"]
 
         card.save(update_fields=[*update_fields, "updated_at"])
         return card

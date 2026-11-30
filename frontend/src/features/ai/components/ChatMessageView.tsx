@@ -13,7 +13,7 @@ export function ChatMessageView({ message, onConfirmDelete, onCancelDelete }: Ch
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
-        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-[#0F172A] px-3 py-2 text-sm text-white">
+        <p className="max-w-[85%] whitespace-pre-wrap rounded-[14px] rounded-br-[4px] bg-active px-3.5 py-2.5 text-sm leading-relaxed text-text">
           {message.content}
         </p>
       </div>
@@ -38,7 +38,7 @@ export function ChatMessageView({ message, onConfirmDelete, onCancelDelete }: Ch
           onCancel={() => onCancelDelete(confirmation)}
         />
       ))}
-      {message.error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{message.error}</p>}
+      {message.error && <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-ink">{message.error}</p>}
     </div>
   )
 }

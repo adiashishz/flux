@@ -28,8 +28,26 @@ export interface Card {
   description?: string
   content_preview: string
   position: number
+  /** Calendar day "YYYY-MM-DD", or null. */
+  due_date: string | null
+  pinned: boolean
+  /** Counted by the server from the note's checklist items on every save. */
+  checklist_done: number
+  checklist_total: number
   created_at: string
   updated_at: string
+}
+
+/** A pinned card with enough board context to open it from the sidebar. */
+export interface PinnedCard {
+  id: string
+  title: string
+  due_date: string | null
+  column_title: string
+  board_id: string
+  board_title: string
+  workspace_id: string | null
+  pinned_at: string
 }
 
 export interface CardDetail extends Card {

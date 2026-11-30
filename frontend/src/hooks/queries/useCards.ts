@@ -1,10 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as cardsApi from "@/services/cardsApi"
 import { boardKeys } from "./useBoards"
-import type { CardDetail, BoardDetail } from "@/types"
+import type { BoardDetail } from "@/types"
 
 export const cardKeys = {
   detail: (id: string) => ["cards", id] as const,
+  pinned: ["cards", "pinned"] as const,
+}
+
+export function usePinnedCards() {
+  return useQuery({ queryKey: cardKeys.pinned, queryFn: cardsApi.getPinnedCards })
 }
 
 export function useCard(id: string | null) {
@@ -27,10 +32,14 @@ export function useCreateCard(boardId: string) {
 export function useUpdateCard(boardId?: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "content_preview">> }) =>
+    mutationFn: ({ id, data }: { id: string; data: cardsApi.CardUpdate }) =>
       cardsApi.updateCard(id, data),
-    onSuccess: (updatedCard, { id }) => {
+    onSuccess: (updatedCard, { id, data }) => {
       qc.setQueryData(cardKeys.detail(id), updatedCard)
+      // The sidebar's Pinned list shows titles and due dates too.
+      if ("pinned" in data || "title" in data || "due_date" in data) {
+        qc.invalidateQueries({ queryKey: cardKeys.pinned })
+      }
       if (boardId) {
         qc.setQueryData<BoardDetail>(boardKeys.detail(boardId), (old) => {
           if (!old) return old
@@ -53,7 +62,10 @@ export function useDeleteCard(boardId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => cardsApi.deleteCard(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
+      qc.invalidateQueries({ queryKey: cardKeys.pinned })
+    },
   })
 }
 
@@ -62,6 +74,10 @@ export function useMoveCard(boardId: string) {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: { source_column_id: string; destination_column_id: string; destination_index: number } }) =>
       cardsApi.moveCard(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) }),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
+      // The open note shows the card's column, so refresh it too.
+      qc.invalidateQueries({ queryKey: cardKeys.detail(id) })
+    },
   })
 }

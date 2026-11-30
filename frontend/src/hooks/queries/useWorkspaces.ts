@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as workspacesApi from "@/services/workspacesApi"
 
 export const workspaceKeys = {
@@ -15,6 +15,16 @@ export function useWorkspace(id: string | undefined) {
     queryKey: workspaceKeys.detail(id ?? ""),
     queryFn: () => workspacesApi.getWorkspaceDetail(id!),
     enabled: !!id,
+  })
+}
+
+/** Details (with boards) for several workspaces at once, e.g. the ones expanded in the sidebar. */
+export function useWorkspaceDetails(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: workspaceKeys.detail(id),
+      queryFn: () => workspacesApi.getWorkspaceDetail(id),
+    })),
   })
 }
 

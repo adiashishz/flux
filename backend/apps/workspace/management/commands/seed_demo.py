@@ -1,0 +1,104 @@
+import json
+import uuid
+from datetime import timedelta
+
+from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+
+from apps.workspace.demo_data import PERSONAL_BOARDS, WORKSPACES
+from apps.workspace.models import Board, Card, Workspace
+from apps.workspace.services.card_service import CardService
+from apps.workspace.services.column_service import ColumnService
+
+# Demo workspaces and personal boards get fixed ids, so a re-run (or --clear) finds and replaces
+# exactly the demo data and never touches anything else.
+NAMESPACE = uuid.UUID("6f1d3c3e-6a2b-4c8e-9f4e-0d2a7b1c5e90")
+
+
+def demo_id(kind, title):
+    return uuid.uuid5(NAMESPACE, f"{kind}:{title}")
+
+
+def demo_workspace_ids():
+    return [demo_id("workspace", ws["title"]) for ws in WORKSPACES]
+
+
+def demo_board_ids():
+    return [demo_id("board", board["title"]) for board in PERSONAL_BOARDS]
+
+
+class Command(BaseCommand):
+    help = (
+        "Load demo workspaces, boards and cards matching the redesign mockups. "
+        "Re-running replaces the demo data; your own boards are never touched."
+    )
+
+    def add_arguments(self, parser):
+        parser.add_argument("--clear", action="store_true", help="Remove the demo data and stop.")
+
+    def handle(self, *args, clear=False, **options):
+        removed = self.clear()
+        if clear:
+            self.stdout.write(self.style.SUCCESS(f"Removed {removed} demo cards."))
+            return
+
+        today = timezone.localdate()
+        ages = {}  # card id -> how long ago it was last edited
+
+        with transaction.atomic():
+            # Workspaces list newest first, so create them in reverse to keep Studio on top.
+            for ws in reversed(WORKSPACES):
+                workspace = Workspace.objects.create(id=demo_id("workspace", ws["title"]), title=ws["title"])
+                for position, board in enumerate(ws["boards"], start=1):
+                    self.create_board(board, today, ages, workspace=workspace, position=position * 1000)
+
+            last = Board.objects.filter(workspace__isnull=True).order_by("position").last()
+            start = (last.position if last else 0) + 1000
+            for offset, board in enumerate(PERSONAL_BOARDS):
+                self.create_board(
+                    board, today, ages, board_id=demo_id("board", board["title"]), position=start + offset * 1000
+                )
+
+            # Backdate last-edited times last, after every save has stamped "now".
+            now = timezone.now()
+            for card_id, age in ages.items():
+                Card.objects.filter(id=card_id).update(updated_at=now - age)
+
+        boards = sum(len(ws["boards"]) for ws in WORKSPACES) + len(PERSONAL_BOARDS)
+        self.stdout.write(
+            self.style.SUCCESS(f"Seeded {len(WORKSPACES)} workspaces, {boards} boards and {len(ages)} cards.")
+        )
+
+    @staticmethod
+    def clear():
+        cards = Card.objects.filter(column__board__workspace_id__in=demo_workspace_ids()).count()
+        cards += Card.objects.filter(column__board_id__in=demo_board_ids()).count()
+        Workspace.objects.filter(id__in=demo_workspace_ids()).delete()
+        Board.objects.filter(id__in=demo_board_ids()).delete()
+        return cards
+
+    @staticmethod
+    def create_board(spec, today, ages, *, workspace=None, board_id=None, position):
+        board = Board.objects.create(
+            id=board_id or uuid.uuid4(),
+            title=spec["title"],
+            description=spec["description"],
+            workspace=workspace,
+            position=position,
+        )
+        for column_title, cards in spec["columns"]:
+            column = ColumnService.create_column(board.id, column_title)
+            for item in cards:
+                card = CardService.create_card(column.id, item["title"], description=item["description"])
+                changes = {}
+                if item["note"]:
+                    changes["content_markdown"] = json.dumps(item["note"])
+                if item["due"] is not None:
+                    changes["due_date"] = today + timedelta(days=item["due"])
+                if item["pinned"]:
+                    changes["pinned"] = True
+                if changes:
+                    CardService.update_card(card.id, **changes)
+                ages[card.id] = item["age"]
+        return board

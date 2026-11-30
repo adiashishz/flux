@@ -1,37 +1,36 @@
 import { Outlet } from "react-router-dom"
-import { ChevronsRight } from "lucide-react"
+import { PanelLeftOpen } from "lucide-react"
 import { Sidebar } from "./Sidebar"
 import { EditorPanel } from "@/features/editor/EditorPanel"
 import { AIPanel } from "@/features/ai/AIPanel"
 import { SearchDialog } from "@/features/search/SearchDialog"
 import { useUIStore } from "@/store/ui"
+import { useApplyTheme } from "@/hooks/useApplyTheme"
 
 export function AppLayout() {
-  const editorOpen = useUIStore((s) => s.editorPanelOpen)
-  const closeEditor = useUIStore((s) => s.closeEditor)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
+  useApplyTheme()
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8FAFC]">
+    <div className="flex h-screen overflow-hidden bg-bg text-text">
       <Sidebar />
-      <div className="flex flex-col flex-1 min-w-0 relative">
+      <div className="relative flex min-w-0 flex-1 flex-col">
         {!sidebarOpen && (
           <button
             onClick={toggleSidebar}
-            className="absolute top-4 left-4 z-10 p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+            aria-label="Expand sidebar"
             title="Expand sidebar"
+            className="absolute top-2.5 left-3 z-10 grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
           >
-            <ChevronsRight size={16} />
+            <PanelLeftOpen size={16} />
           </button>
         )}
         <main className="flex-1 overflow-hidden">
           <Outlet />
         </main>
       </div>
-      {editorOpen && (
-        <div className="fixed inset-0 z-10" onClick={closeEditor} />
-      )}
+      {/* The note floats over the board (no scrim), so the board stays usable while it's open. */}
       <EditorPanel />
       <AIPanel />
       <SearchDialog />

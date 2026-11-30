@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import { usePageTitle } from "@/hooks/usePageTitle"
-import { Kanban, List, Calendar } from "lucide-react"
+import { Kanban, List, Calendar, Plus, Sparkles } from "lucide-react"
 import {
   DndContext,
   DragOverlay,
@@ -20,14 +20,17 @@ import { AddColumnButton } from "@/features/column/components/AddColumnButton"
 import { useUIStore } from "@/store/ui"
 import { DragOverlayCard } from "@/features/card/components/DragOverlayCard"
 import { useBoard, boardKeys, useMoveColumn } from "@/hooks/queries/useBoards"
-import { useMoveCard } from "@/hooks/queries/useCards"
+import { useCreateCard, useMoveCard } from "@/hooks/queries/useCards"
+import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import type { BoardDetail, Card as CardType, Column as ColumnType } from "@/types"
 
+// Only the board view exists today; the others are shown as coming soon.
 const VIEWS = [
-  { label: "Kanban", icon: Kanban },
-  { label: "List", icon: List },
-  { label: "Calendar", icon: Calendar },
+  { label: "Board", icon: Kanban, ready: true },
+  { label: "List", icon: List, ready: false },
+  { label: "Calendar", icon: Calendar, ready: false },
 ] as const
 
 type ActiveItem =
@@ -36,21 +39,15 @@ type ActiveItem =
 
 function ColumnDragOverlay({ column }: { column: ColumnType & { cards: CardType[] } }) {
   return (
-    <div className="w-80 flex flex-col shrink-0 opacity-95 rotate-1 cursor-grabbing">
-      <div className="flex items-center gap-2 mb-3">
-        <h3 className="font-semibold text-[#0F172A] text-sm truncate">{column.title}</h3>
-        <span className="bg-slate-100 text-[#475569] text-xs rounded-full px-2 py-0.5 font-medium shrink-0">
-          {column.cards.length}
-        </span>
+    <div className="flex w-72 shrink-0 rotate-1 cursor-grabbing flex-col gap-2 opacity-95">
+      <div className="flex h-8 items-center gap-2 px-1.5">
+        <span aria-hidden="true" className="size-2 rounded-full bg-text-4" />
+        <h3 className="truncate text-[13.5px] font-semibold text-text">{column.title}</h3>
+        <span className="text-[12.5px] text-text-3">{column.cards.length}</span>
       </div>
       <div className="flex flex-col gap-2">
         {column.cards.map(card => (
-          <div key={card.id} className="bg-white rounded-xl border border-[#E2E8F0] shadow-sm p-4">
-            <p className="font-semibold text-[#0F172A] text-sm mb-1 leading-snug">{card.title}</p>
-            {card.description && (
-              <p className="text-xs text-[#475569] line-clamp-2">{card.description}</p>
-            )}
-          </div>
+          <DragOverlayCard key={card.id} card={card} />
         ))}
       </div>
     </div>
@@ -59,13 +56,18 @@ function ColumnDragOverlay({ column }: { column: ColumnType & { cards: CardType[
 
 export function BoardView() {
   const { id } = useParams<{ id: string }>()
-  const [activeView, setActiveView] = useState<string>("Kanban")
   const [activeItem, setActiveItem] = useState<ActiveItem | null>(null)
 
   const { data: board, isLoading, isError } = useBoard(id ?? "")
   const qc = useQueryClient()
   const { mutate: moveCard } = useMoveCard(board?.id ?? "")
   const { mutate: moveColumn } = useMoveColumn(board?.id ?? "")
+  const { mutate: createCard } = useCreateCard(board?.id ?? "")
+  const { data: workspaces } = useWorkspaces()
+  const setAiPanelOpen = useUIStore((s) => s.setAiPanelOpen)
+  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
+  // Leave room at the end of the board so the last columns can scroll out from under the floating note.
+  const notePeekOpen = useUIStore((s) => s.editorPanelOpen && s.editorMode === "peek")
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -220,7 +222,7 @@ export function BoardView() {
     return (
       <div className="flex flex-col h-full">
         <div className="flex-1 flex items-center justify-center">
-          <div className="w-6 h-6 rounded-full border-2 border-[#0D9488] border-t-transparent animate-spin" />
+          <div className="size-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
         </div>
       </div>
     )
@@ -229,7 +231,7 @@ export function BoardView() {
   if (isError || !board) {
     return (
       <div className="flex flex-col h-full">
-        <div className="flex-1 flex items-center justify-center text-sm text-[#94A3B8]">
+        <div className="flex flex-1 items-center justify-center text-sm text-text-3">
           Could not load board.
         </div>
       </div>
@@ -238,30 +240,93 @@ export function BoardView() {
 
   const activeCardId = activeItem?.type === "card" ? activeItem.data.id : undefined
 
+  const workspace = board.workspace_id ? workspaces?.find(w => w.id === board.workspace_id) : undefined
+  const cardCount = board.columns.reduce((n, col) => n + col.cards.length, 0)
+  const firstColumn = board.columns[0]
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex flex-col flex-1 overflow-hidden">
-        <div className="px-6 pt-5 pb-0 shrink-0">
-          <h1 className="text-xl font-bold text-[#0F172A] mb-3">{board.title}</h1>
-          <div className="flex items-center gap-1">
-            {VIEWS.map(({ label, icon: Icon }) => (
+    <div className="flex h-full flex-col bg-bg">
+      {/* Top bar */}
+      <div className={cn("flex h-12 shrink-0 items-center gap-3 pr-5", sidebarOpen ? "pl-5" : "pl-14")}>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] text-text-3">
+          {board.workspace_id ? (
+            <Link to={`/workspaces/${board.workspace_id}`} className="truncate hover:text-text">
+              {workspace?.title ?? "Workspace"}
+            </Link>
+          ) : (
+            <Link to="/boards" className="truncate hover:text-text">My Boards</Link>
+          )}
+          <span aria-hidden="true" className="text-text-4">/</span>
+          <span aria-current="page" className="truncate font-medium text-text">{board.title}</span>
+        </nav>
+        <button
+          onClick={() => setAiPanelOpen(true)}
+          className="flex h-7.5 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-[13px] font-medium text-text transition-colors hover:bg-hover"
+        >
+          <Sparkles size={14} className="text-brand" aria-hidden="true" />
+          Ask AI
+        </button>
+      </div>
+
+      {/* Header */}
+      <header className="flex shrink-0 flex-col gap-1.5 px-12 pt-5 pb-4.5">
+        <div aria-hidden="true" className="mb-2.5 grid size-10 place-items-center rounded-[10px] bg-brand-soft text-brand">
+          <Kanban size={20} />
+        </div>
+        <h1 className="text-[32px] leading-[1.15] font-[650] tracking-[-0.025em] text-text">{board.title}</h1>
+        {board.description && <p className="text-[15px] leading-normal text-text-2">{board.description}</p>}
+      </header>
+
+      {/* Toolbar */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-12 pb-3.5">
+        <div role="tablist" aria-label="View" className="flex gap-0.5">
+          {VIEWS.map(({ label, icon: Icon, ready }) =>
+            ready ? (
               <button
                 key={label}
-                onClick={() => setActiveView(label)}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium border-b-2 transition-colors",
-                  activeView === label
-                    ? "border-[#0D9488] text-[#0D9488]"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                )}
+                role="tab"
+                aria-selected="true"
+                className="flex h-7.5 items-center gap-1.5 rounded-md bg-hover px-2.5 text-[13px] font-medium text-text"
               >
-                <Icon size={14} />
+                <Icon size={14} aria-hidden="true" />
                 {label}
               </button>
-            ))}
-          </div>
+            ) : (
+              <Tooltip key={label}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      role="tab"
+                      aria-selected="false"
+                      aria-disabled="true"
+                      className="flex h-7.5 cursor-not-allowed items-center gap-1.5 rounded-md px-2.5 text-[13px] text-text-4"
+                    />
+                  }
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  {label}
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Coming soon</TooltipContent>
+              </Tooltip>
+            )
+          )}
         </div>
+        <span className="pl-1.5 text-[13px] text-text-3">
+          {board.columns.length} {board.columns.length === 1 ? "column" : "columns"} · {cardCount} {cardCount === 1 ? "card" : "cards"}
+        </span>
+        <div className="flex-1" />
+        <button
+          onClick={() => firstColumn && createCard({ columnId: firstColumn.id, title: "New card" })}
+          disabled={!firstColumn}
+          title={firstColumn ? `Add a card to ${firstColumn.title}` : "Add a column first"}
+          className="flex h-7.5 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-opacity hover:opacity-90 disabled:opacity-40"
+        >
+          <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+          New card
+        </button>
+      </div>
 
+      <div className="flex flex-1 flex-col overflow-hidden bg-canvas">
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -271,11 +336,12 @@ export function BoardView() {
           onDragEnd={handleDragEnd}
         >
           <SortableContext items={board.columns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
-            <div className="flex flex-row gap-6 overflow-x-auto flex-1 px-6 pt-4 pb-6 items-start">
+            <div className="flex flex-1 flex-row items-start gap-4 overflow-x-auto px-10 pt-5 pb-8">
               {board.columns.map((column) => (
                 <Column key={column.id} column={column} boardId={board.id} activeCardId={activeCardId} />
               ))}
               <AddColumnButton boardId={board.id} />
+              {notePeekOpen && <div aria-hidden="true" className="w-[760px] shrink-0" />}
             </div>
           </SortableContext>
 

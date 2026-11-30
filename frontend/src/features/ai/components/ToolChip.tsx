@@ -30,12 +30,12 @@ export function ToolChip({ tool }: { tool: ToolActivity }) {
     <span
       title={failure}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs",
-        tool.status === "error" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"
+        "inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[12.5px]",
+        tool.status === "error" ? "border-danger/30 bg-danger-soft text-danger-ink" : "border-border bg-raised text-text-2"
       )}
     >
       {tool.status === "running" && <Loader2 size={12} className="animate-spin" />}
-      {tool.status === "ok" && <Check size={12} className="text-teal-600" />}
+      {tool.status === "ok" && <Check size={12} className="text-success" />}
       {tool.status === "error" && <AlertTriangle size={12} />}
       {describe(tool)}
     </span>
