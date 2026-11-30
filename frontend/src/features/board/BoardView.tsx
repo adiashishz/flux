@@ -19,9 +19,9 @@ import { Column } from "@/features/column/Column"
 import { AddColumnButton } from "@/features/column/components/AddColumnButton"
 import { useUIStore } from "@/store/ui"
 import { DragOverlayCard } from "@/features/card/components/DragOverlayCard"
-import { useBoard, useBoards, boardKeys, useMoveColumn } from "@/hooks/queries/useBoards"
+import { useBoard, boardKeys, useMoveColumn } from "@/hooks/queries/useBoards"
 import { useCreateCard, useMoveCard } from "@/hooks/queries/useCards"
-import { useWorkspace } from "@/hooks/queries/useWorkspaces"
+import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import type { BoardDetail, Card as CardType, Column as ColumnType } from "@/types"
@@ -55,7 +55,7 @@ function ColumnDragOverlay({ column }: { column: ColumnType & { cards: CardType[
 }
 
 export function BoardView() {
-  const { id, workspaceId } = useParams<{ id: string; workspaceId?: string }>()
+  const { id } = useParams<{ id: string }>()
   const [activeItem, setActiveItem] = useState<ActiveItem | null>(null)
 
   const { data: board, isLoading, isError } = useBoard(id ?? "")
@@ -63,10 +63,7 @@ export function BoardView() {
   const { mutate: moveCard } = useMoveCard(board?.id ?? "")
   const { mutate: moveColumn } = useMoveColumn(board?.id ?? "")
   const { mutate: createCard } = useCreateCard(board?.id ?? "")
-  // The board detail endpoint has no workspace or description, so take them from the URL and the
-  // board lists (already cached by the sidebar and the board list pages).
-  const { data: workspace } = useWorkspace(workspaceId)
-  const { data: personalBoards } = useBoards()
+  const { data: workspaces } = useWorkspaces()
   const setAiPanelOpen = useUIStore((s) => s.setAiPanelOpen)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   // Leave room at the end of the board so the last columns can scroll out from under the floating note.
@@ -243,8 +240,7 @@ export function BoardView() {
 
   const activeCardId = activeItem?.type === "card" ? activeItem.data.id : undefined
 
-  const summary = (workspaceId ? workspace?.boards : personalBoards)?.find(b => b.id === board.id)
-  const description = summary?.description
+  const workspace = board.workspace_id ? workspaces?.find(w => w.id === board.workspace_id) : undefined
   const cardCount = board.columns.reduce((n, col) => n + col.cards.length, 0)
   const firstColumn = board.columns[0]
 
@@ -253,8 +249,8 @@ export function BoardView() {
       {/* Top bar */}
       <div className={cn("flex h-12 shrink-0 items-center gap-3 pr-5", sidebarOpen ? "pl-5" : "pl-14")}>
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] text-text-3">
-          {workspaceId ? (
-            <Link to={`/workspaces/${workspaceId}`} className="truncate hover:text-text">
+          {board.workspace_id ? (
+            <Link to={`/workspaces/${board.workspace_id}`} className="truncate hover:text-text">
               {workspace?.title ?? "Workspace"}
             </Link>
           ) : (
@@ -278,7 +274,7 @@ export function BoardView() {
           <Kanban size={20} />
         </div>
         <h1 className="text-[32px] leading-[1.15] font-[650] tracking-[-0.025em] text-text">{board.title}</h1>
-        {description && <p className="text-[15px] leading-normal text-text-2">{description}</p>}
+        {board.description && <p className="text-[15px] leading-normal text-text-2">{board.description}</p>}
       </header>
 
       {/* Toolbar */}

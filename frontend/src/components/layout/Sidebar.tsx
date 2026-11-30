@@ -3,6 +3,7 @@ import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
 import {
   ChevronDown,
   ChevronRight,
+  FileText,
   Home,
   Kanban,
   Monitor,
@@ -33,9 +34,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { CreateWorkspaceDialog } from "@/features/workspace/components/CreateWorkspaceDialog"
+import { usePinnedCards } from "@/hooks/queries/useCards"
 import { FluxMark } from "./FluxMark"
 import { MOD_KEY as MOD } from "@/utils/platform"
-import type { Workspace, WorkspaceDetail } from "@/types"
+import type { PinnedCard, Workspace, WorkspaceDetail } from "@/types"
+
+const PINNED_LIMIT = 8
 
 // Decorative initial tiles, picked by workspace id so a workspace keeps its colour.
 const TILE_TONES = [
@@ -73,6 +77,10 @@ export function Sidebar() {
   const currentWorkspaceId = workspaceRoute?.params.workspaceId
 
   const { data: workspaces } = useWorkspaces()
+  const { data: pinned } = usePinnedCards()
+  const setSelectedCard = useUIStore((s) => s.setSelectedCard)
+  const openEditor = useUIStore((s) => s.openEditor)
+  const selectedCardId = useUIStore((s) => (s.editorPanelOpen ? s.selectedCardId : null))
   const { mutate: updateWorkspace } = useUpdateWorkspace()
   const { mutate: deleteWorkspace } = useDeleteWorkspace()
 
@@ -95,6 +103,12 @@ export function Sidebar() {
   const detailsById = new Map<string, WorkspaceDetail | undefined>(
     expanded.map((id, i) => [id, detailQueries[i]?.data])
   )
+
+  function openPinned(card: PinnedCard) {
+    navigate(card.workspace_id ? `/workspaces/${card.workspace_id}/boards/${card.board_id}` : `/boards/${card.board_id}`)
+    setSelectedCard(card.id)
+    openEditor()
+  }
 
   function toggleExpanded(id: string) {
     setExpanded((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
@@ -179,6 +193,28 @@ export function Sidebar() {
             active={pathname === "/boards" || pathname.startsWith("/boards/")}
             onClick={() => navigate("/boards")}
           />
+
+          {/* Pinned cards */}
+          {pinned && pinned.length > 0 && (
+            <>
+              <div className="px-2 pt-4.5 pb-1.5 text-[11.5px] font-semibold tracking-[0.02em] text-text-3">Pinned</div>
+              {pinned.slice(0, PINNED_LIMIT).map((card) => (
+                <button
+                  key={card.id}
+                  onClick={() => openPinned(card)}
+                  title={`${card.title} · ${card.board_title}`}
+                  aria-current={selectedCardId === card.id ? "true" : undefined}
+                  className={cn(
+                    "flex h-7.5 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] transition-colors",
+                    selectedCardId === card.id ? "bg-active font-medium text-text" : "text-text hover:bg-hover"
+                  )}
+                >
+                  <FileText size={15} aria-hidden="true" className="shrink-0 text-text-3" />
+                  <span className="truncate">{card.title}</span>
+                </button>
+              ))}
+            </>
+          )}
 
           {/* Workspaces */}
           <div className="flex items-center justify-between px-2 pt-4.5 pb-1.5">

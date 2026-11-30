@@ -4,7 +4,13 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from apps.workspace.models import Column, Card
-from apps.workspace.serializers.card_serializers import CardSerializer, CardDetailSerializer, CardMoveSerializer
+from apps.workspace.selectors.card_selectors import list_pinned_cards
+from apps.workspace.serializers.card_serializers import (
+    CardDetailSerializer,
+    CardMoveSerializer,
+    CardSerializer,
+    PinnedCardSerializer,
+)
 from apps.workspace.services.card_service import CardService
 
 
@@ -49,6 +55,11 @@ class CardDetailView(APIView):
         card = self._get_card(pk)
         CardService.delete_card(card.id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PinnedCardListView(APIView):
+    def get(self, request):
+        return Response(PinnedCardSerializer(list_pinned_cards(), many=True).data)
 
 
 class CardMoveView(APIView):

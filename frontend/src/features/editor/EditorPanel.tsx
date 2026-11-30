@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   Check,
+  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -8,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
   MoreHorizontal,
+  Pin,
   Trash2,
   X,
 } from "lucide-react"
@@ -28,6 +30,7 @@ import {
 import formatDate from "@/utils/formatDate"
 import { MOD_KEY } from "@/utils/platform"
 import { TipTapEditor } from "./components/TipTapEditor"
+import { DueDatePicker } from "./components/DueDatePicker"
 import { checklistStats, parseNoteJSON, readingMinutes, wordCount, type ChecklistStats } from "./noteStats"
 import type { BoardDetail, CardDetail } from "@/types"
 
@@ -63,16 +66,15 @@ export function EditorPanel() {
   const savedTitle = useRef("")
   const savedDescription = useRef("")
   const savedContent = useRef("")
-  // Latest editor state for the card on screen, so a pending save can be flushed when you switch cards.
+  // Latest editor content for the card on screen, so a pending save can be flushed when you switch cards.
   const liveCardId = useRef<string | null>(null)
   const liveContent = useRef("")
-  const liveText = useRef("")
 
   function flushPendingContent() {
     const id = liveCardId.current
     if (!id || !initialized.current || liveContent.current === savedContent.current) return
     savedContent.current = liveContent.current
-    updateCard({ id, data: { content_markdown: liveContent.current, content_preview: liveText.current.slice(0, 200) } })
+    updateCard({ id, data: { content_markdown: liveContent.current } })
   }
 
   // Switching or closing the card: save what was typed in the last 800ms instead of dropping it.
@@ -106,19 +108,18 @@ export function EditorPanel() {
     if (!initialized.current || !card) return
     if (debouncedContent === savedContent.current) return
     savedContent.current = debouncedContent
-    updateCard({ id: card.id, data: { content_markdown: debouncedContent, content_preview: liveText.current.slice(0, 200) } })
+    // The server derives the preview and checklist counts from the note.
+    updateCard({ id: card.id, data: { content_markdown: debouncedContent } })
   }, [debouncedContent])
 
   function handleContentChange(json: string, text: string) {
     liveContent.current = json
-    liveText.current = text
     setContent(json)
     setPlainText(text)
     setChecklist(checklistStats(parseNoteJSON(json)))
   }
 
   function handleContentLoad(json: string, text: string) {
-    liveText.current = text
     setPlainText(text)
     setChecklist(checklistStats(parseNoteJSON(json)))
   }
@@ -155,6 +156,14 @@ export function EditorPanel() {
         e.currentTarget.blur()
       }
     }
+  }
+
+  function handleDueDate(due_date: string | null) {
+    if (card) updateCard({ id: card.id, data: { due_date } })
+  }
+
+  function handlePin() {
+    if (card) updateCard({ id: card.id, data: { pinned: !card.pinned } })
   }
 
   function handleDelete() {
@@ -204,7 +213,7 @@ export function EditorPanel() {
       ? "saving"
       : "saved"
 
-  const headerProps = { card, board, saveState, moving, onMove: handleMove, onDelete: handleDelete }
+  const headerProps = { card, board, saveState, moving, onMove: handleMove, onDelete: handleDelete, onPin: handlePin }
 
   return (
     <aside
@@ -255,7 +264,7 @@ export function EditorPanel() {
               className="mt-1.5 w-full bg-transparent text-[15px] text-text-2 outline-none placeholder:text-text-4"
             />
 
-            <Properties card={card} checklist={checklist} />
+            <Properties card={card} checklist={checklist} onDueDateChange={handleDueDate} />
             <hr className="mt-6 mb-6.5 border-0 border-t border-border-subtle" />
 
             <div className={focus ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
@@ -307,6 +316,7 @@ interface HeaderProps {
   moving: boolean
   onMove: (columnId: string) => void
   onDelete: () => void
+  onPin: () => void
 }
 
 function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () => void; onClose: () => void }) {
@@ -328,6 +338,7 @@ function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () 
         <Maximize2 size={14} aria-hidden="true" />
         Focus
       </button>
+      {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
       {card && <MoreMenu onDelete={props.onDelete} />}
       <IconButton label="Close" onClick={onClose}>
         <X size={15} />
@@ -355,6 +366,7 @@ function FocusHeader({ onExit, ...props }: HeaderProps & { onExit: () => void })
       )}
       <div className="flex-1" />
       {card && <SaveIndicator state={props.saveState} />}
+      {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
       {card && <MoreMenu onDelete={props.onDelete} />}
       <button
         onClick={onExit}
@@ -400,7 +412,15 @@ function StatusMenu({ card, board, moving, onMove }: HeaderProps) {
   )
 }
 
-function Properties({ card, checklist }: { card: CardDetail; checklist: ChecklistStats }) {
+function Properties({
+  card,
+  checklist,
+  onDueDateChange,
+}: {
+  card: CardDetail
+  checklist: ChecklistStats
+  onDueDateChange: (value: string | null) => void
+}) {
   const pct = checklist.total ? Math.round((100 * checklist.done) / checklist.total) : 0
   const complete = checklist.total > 0 && checklist.done === checklist.total
   const updated = new Date(card.updated_at)
@@ -410,6 +430,13 @@ function Properties({ card, checklist }: { card: CardDetail; checklist: Checklis
 
   return (
     <dl className="mt-5.5 grid grid-cols-[120px_minmax(0,1fr)] gap-y-1.5 text-[13.5px]">
+      <dt className="flex h-7 items-center gap-2 text-text-3">
+        <CalendarDays size={14} aria-hidden="true" />
+        Due
+      </dt>
+      <dd className="flex h-7 items-center">
+        <DueDatePicker value={card.due_date} onChange={onDueDateChange} />
+      </dd>
       {checklist.total > 0 && (
         <>
           <dt className="flex h-7 items-center gap-2 text-text-3">
@@ -442,6 +469,23 @@ function SaveIndicator({ state }: { state: SaveState }) {
       {state === "saved" && <Check size={13} strokeWidth={2.2} className="text-success" aria-hidden="true" />}
       {state === "saving" ? "Saving…" : state === "error" ? <span className="text-danger">Couldn't save</span> : "Saved"}
     </span>
+  )
+}
+
+function PinButton({ pinned, onClick }: { pinned: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={pinned}
+      aria-label={pinned ? "Unpin" : "Pin to sidebar"}
+      title={pinned ? "Unpin" : "Pin to sidebar"}
+      className={cn(
+        "grid size-7.5 place-items-center rounded-md transition-colors",
+        pinned ? "bg-brand-soft text-brand hover:opacity-85" : "text-text-3 hover:bg-hover hover:text-text"
+      )}
+    >
+      <Pin size={15} className={cn(pinned && "fill-current")} />
+    </button>
   )
 }
 

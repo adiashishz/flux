@@ -19,11 +19,9 @@ Design reference: the "Flux Redesign" canvas (Board view, Note open, Home, ⌘K 
 
 - **Phase 1 (done):** colour tokens + dark mode (System / Light / Dark), new wave logo, light sidebar with workspace → board tree, board header/toolbar, card restyle, command-palette search with match bars and an "Ask AI" hand-off, AI panel restyle.
 - **Phase 2 (done):** floating note panel (no scrim), status pill that moves the card between columns, live checklist progress, save indicator, word count, focus mode.
-- **Phase 3 — card fields:** `due_date`, `pinned` (sidebar "Pinned" section + pin button in the note header), checklist counts computed on save (server reads the TipTap JSON, like `content_preview`) so cards on the board can show `2/4`. Optional column colour for the status dots.
+- **Phase 3 (done):** `due_date` (calendar popover + quick picks in the note, coloured chip on cards), pins (`pinned_at`; pin button in the note header, sidebar "Pinned" section, `GET /api/v1/cards/pinned/`), checklist counts computed on save and shown on cards as `2/4` + bar. The server now writes `content_preview` as plain text (it used to store raw JSON); migration `0007` backfilled old cards. Board detail now returns `workspace_id` and `description`. Ask AI can set due dates and pin cards. Column colours were skipped.
 - **Phase 4 — Home page:** "Good morning" summary, quick capture, This week (from the plan-my-week endpoint), boards with progress, In progress, Gone quiet (not done and untouched for 14+ days, via `updated_at`). New data owner — add to hard rule 8.
 - **Phase 5 — linking:** tags, `[[` links between notes with a backlinks section (needs a link model and parsing the JSON on save), `/` slash menu (see Editor Enhancements).
-- **Backend gap found in Phase 1:** `GET /boards/:id/detail/` returns no `workspace_id` or `description`, although the frontend `BoardDetail` type says it does. `BoardView` works around it (route param + cached board lists); add the two fields to the detail serializer and drop the workaround.
-- **Data cleanup:** some older cards have editor JSON stored in `content_preview`. The UI now extracts the text (`utils/notePreview.ts`); a one-off backfill (`content_preview` = plain text of `content_markdown`) would fix it at the source.
 
 ---
 
@@ -294,7 +292,7 @@ Allow users to download their data at the board or card level.
 
 ## Other Ideas (Parking Lot)
 
-- **Card due dates** — add `due_date` field to Card, show in card UI
+- ~~**Card due dates**~~ ✅ — redesign Phase 3
 - **Renameable app** — app name ("Flux") is hardcoded in `Sidebar.tsx` and `index.html`. When needed, centralise it in `src/config.ts` (`APP_NAME`, `APP_INITIAL`) and update those two files. One-line change after that.
 - **Card labels/tags** — lightweight tagging system for cards
 - ~~**Drag-and-drop**~~ ✅ — reorder cards within a column, move cards across columns, reorder columns, reorder boards. See `docs/drag-and-drop.md`.
@@ -348,7 +346,7 @@ All planned features at a glance:
 | **App Header** | Breadcrumb done in the board top bar (redesign Phase 1); notifications + user profile still need auth |
 | ~~**Drag-and-drop**~~ ✅ | Cards (within column + cross-column), columns, and boards are all draggable and reorderable. See `docs/drag-and-drop.md`. |
 | ~~**Search**~~ ✅ | ⌘K palette over semantic search (`GET /api/v1/ai/search/`), with an Ask AI hand-off |
-| **Card due dates** | `due_date` field on Card model, displayed in card UI |
+| ~~**Card due dates**~~ ✅ | `due_date` on Card, chip on the board, calendar in the note (redesign Phase 3) |
 | **Card labels/tags** | Lightweight colour-coded tagging system for cards |
 | **Board templates** | Create a board with predefined columns (e.g. "To Do / In Progress / Done") |
 | **Archive** | Soft-delete for boards and cards instead of hard delete |

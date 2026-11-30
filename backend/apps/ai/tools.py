@@ -2,6 +2,7 @@
 code path as the HTTP API. Deleting is never executed here: it only asks the user to confirm."""
 import uuid
 from contextlib import contextmanager
+from datetime import date
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Callable
@@ -76,6 +77,20 @@ def _column(column_id):
         raise ToolError("Column not found.")
 
 
+def _due_date(arguments):
+    """The due_date argument: a YYYY-MM-DD string. An empty string (or null) clears it."""
+    value = arguments["due_date"]
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    message = "'due_date' must be a YYYY-MM-DD string, or an empty string to clear it."
+    if not isinstance(value, str):
+        raise ToolError(message)
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        raise ToolError(message)
+
+
 def _card_summary(card):
     return {
         "card_id": str(card.id),
@@ -83,6 +98,8 @@ def _card_summary(card):
         "column_id": str(card.column_id),
         "column_title": card.column.title,
         "board_id": str(card.column.board_id),
+        "due_date": card.due_date.isoformat() if card.due_date else None,
+        "pinned": card.pinned,
     }
 
 
@@ -116,7 +133,12 @@ def get_board_tool(arguments):
                 "column_id": str(column.id),
                 "title": column.title,
                 "cards": [
-                    {"card_id": str(card.id), "title": card.title}
+                    {
+                        "card_id": str(card.id),
+                        "title": card.title,
+                        "due_date": card.due_date.isoformat() if card.due_date else None,
+                        "pinned": card.pinned,
+                    }
                     for card in list(column.cards.all())[:MAX_CARDS_PER_COLUMN]
                 ],
             }
@@ -163,8 +185,14 @@ def update_card_tool(arguments):
         changes["title"] = title
     if description is not None:
         changes["description"] = description
+    if "due_date" in arguments:
+        changes["due_date"] = _due_date(arguments)
+    if "pinned" in arguments:
+        if not isinstance(arguments["pinned"], bool):
+            raise ToolError("'pinned' must be true or false.")
+        changes["pinned"] = arguments["pinned"]
     if not changes:
-        raise ToolError("Provide at least one of 'title' or 'description'.")
+        raise ToolError("Provide at least one of 'title', 'description', 'due_date' or 'pinned'.")
     updated = CardService.update_card(card.id, **changes)
     updated.column = card.column
     return _card_summary(updated)
@@ -213,7 +241,7 @@ TOOLS = [
     ),
     Tool(
         "get_board",
-        "Get a board with its columns and cards (ids and titles). Use it before moving or creating cards.",
+        "Get a board with its columns and cards (ids, titles, due dates, pins). Use it before moving or creating cards.",
         _schema({"board_id": UUID_SCHEMA}, ["board_id"]),
         get_board_tool,
     ),
@@ -234,9 +262,18 @@ TOOLS = [
     ),
     Tool(
         "update_card",
-        "Change a card's title and/or short description. It cannot edit the card's notes.",
+        "Change a card's title, short description, due date or pin. It cannot edit the card's notes.",
         _schema(
-            {"card_id": UUID_SCHEMA, "title": {"type": "string"}, "description": {"type": "string"}},
+            {
+                "card_id": UUID_SCHEMA,
+                "title": {"type": "string"},
+                "description": {"type": "string"},
+                "due_date": {
+                    "type": "string",
+                    "description": "Due date as YYYY-MM-DD, or an empty string to clear it",
+                },
+                "pinned": {"type": "boolean", "description": "Pin the card to the sidebar, or unpin it"},
+            },
             ["card_id"],
         ),
         update_card_tool,

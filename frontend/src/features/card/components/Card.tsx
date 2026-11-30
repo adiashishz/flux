@@ -2,18 +2,12 @@ import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
 import { useUIStore } from "@/store/ui"
-import relativeTime from "@/utils/relativeTime"
-import { previewText } from "@/utils/notePreview"
+import { CardBody } from "./CardBody"
 import type { Card as CardType } from "@/types"
 
 interface CardProps {
   card: CardType
   isBeingDragged?: boolean
-}
-
-/** The short description if there is one, else the start of the note. */
-export function cardPreview(card: CardType) {
-  return card.description?.trim() || previewText(card.content_preview)
 }
 
 export function Card({ card, isBeingDragged }: CardProps) {
@@ -25,7 +19,6 @@ export function Card({ card, isBeingDragged }: CardProps) {
     useSortable({ id: card.id, data: { type: "card" } })
 
   const style = { transform: CSS.Transform.toString(transform), transition }
-  const preview = cardPreview(card)
 
   function handleClick() {
     setSelectedCard(card.id)
@@ -49,11 +42,7 @@ export function Card({ card, isBeingDragged }: CardProps) {
         (isDragging || isBeingDragged) && "opacity-40"
       )}
     >
-      <h3 className="text-sm leading-[1.4] font-[550] tracking-[-0.005em] text-text">{card.title}</h3>
-      {preview && <p className="line-clamp-2 text-[13px] leading-normal text-text-2">{preview}</p>}
-      <div className="mt-1 flex items-center">
-        <span className="ml-auto text-xs text-text-3">{relativeTime(card.updated_at)}</span>
-      </div>
+      <CardBody card={card} />
     </article>
   )
 }

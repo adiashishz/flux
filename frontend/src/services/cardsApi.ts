@@ -1,5 +1,7 @@
 import { api } from "./api"
-import type { Card, CardDetail } from "@/types"
+import type { Card, CardDetail, PinnedCard } from "@/types"
+
+export type CardUpdate = Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "due_date" | "pinned">>
 
 export const getCard = (id: string) =>
   api.get<CardDetail>(`/cards/${id}/`).then(r => r.data)
@@ -7,8 +9,11 @@ export const getCard = (id: string) =>
 export const createCard = (columnId: string, title: string) =>
   api.post<Card>(`/columns/${columnId}/cards/`, { title }).then(r => r.data)
 
-export const updateCard = (id: string, data: Partial<Pick<CardDetail, "title" | "content_markdown" | "content_preview">>) =>
+export const updateCard = (id: string, data: CardUpdate) =>
   api.patch<CardDetail>(`/cards/${id}/`, data).then(r => r.data)
+
+export const getPinnedCards = () =>
+  api.get<PinnedCard[]>(`/cards/pinned/`).then(r => r.data)
 
 export const deleteCard = (id: string) =>
   api.delete(`/cards/${id}/`).then(r => r.data)

@@ -1,3 +1,5 @@
+import datetime
+import json
 import uuid
 
 import pytest
@@ -43,10 +45,51 @@ class TestUpdateCard:
         updated = CardService.update_card(card.id, content_markdown="x" * 500)
         assert updated.content_preview == "x" * 200
 
+    def test_json_note_sets_a_plain_preview_and_checklist_counts(self):
+        card = CardFactory()
+        note = json.dumps({"type": "doc", "content": [
+            {"type": "paragraph", "content": [{"type": "text", "text": "Plan"}]},
+            {"type": "taskList", "content": [
+                {"type": "taskItem", "attrs": {"checked": True}, "content": []},
+                {"type": "taskItem", "attrs": {"checked": False}, "content": []},
+            ]},
+        ]})
+        updated = CardService.update_card(card.id, content_markdown=note)
+        updated.refresh_from_db()
+        assert updated.content_preview == "Plan"
+        assert (updated.checklist_done, updated.checklist_total) == (1, 2)
+
+    def test_sets_and_clears_the_due_date(self):
+        card = CardFactory()
+        CardService.update_card(card.id, due_date=datetime.date(2026, 12, 4))
+        card.refresh_from_db()
+        assert card.due_date == datetime.date(2026, 12, 4)
+        CardService.update_card(card.id, due_date=None)
+        card.refresh_from_db()
+        assert card.due_date is None
+
+    def test_pin_keeps_the_first_pin_time_and_unpin_clears_it(self):
+        card = CardFactory()
+        CardService.update_card(card.id, pinned=True)
+        card.refresh_from_db()
+        first = card.pinned_at
+        assert card.pinned and first is not None
+        CardService.update_card(card.id, pinned=True)
+        card.refresh_from_db()
+        assert card.pinned_at == first
+        CardService.update_card(card.id, pinned=False)
+        card.refresh_from_db()
+        assert not card.pinned and card.pinned_at is None
+
     def test_unknown_fields_are_rejected(self):
         card = CardFactory()
         with pytest.raises(ValidationError):
             CardService.update_card(card.id, column_id=uuid.uuid4())
+
+    def test_pinned_at_cannot_be_set_directly(self):
+        card = CardFactory()
+        with pytest.raises(ValidationError):
+            CardService.update_card(card.id, pinned_at=None)
 
     def test_unknown_card_is_rejected(self):
         with pytest.raises(ValidationError):

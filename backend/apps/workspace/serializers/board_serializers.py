@@ -19,9 +19,10 @@ class BoardSerializer(serializers.ModelSerializer):
 
 class BoardDetailSerializer(serializers.ModelSerializer):
     column_count = serializers.IntegerField(source="columns.count", read_only=True)
+    workspace_id = serializers.UUIDField(read_only=True, allow_null=True)
     columns = ColumnSerializer(many=True, read_only=True)
 
     class Meta:
         model = Board
-        fields = ["id", "title", "created_at", "updated_at", "column_count", "columns"]
-        read_only_fields = ["id", "created_at", "updated_at", "column_count", "columns"]
+        fields = ["id", "title", "description", "workspace_id", "created_at", "updated_at", "column_count", "columns"]
+        read_only_fields = ["id", "description", "workspace_id", "created_at", "updated_at", "column_count", "columns"]
