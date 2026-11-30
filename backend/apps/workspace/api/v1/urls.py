@@ -4,6 +4,7 @@ from .boards import BoardListView, BoardDetailView, BoardNestedDetailView, Board
 from .columns import BoardColumnCreateView, ColumnDetailView, ColumnMoveView
 from .home import HomeView
 from .dashboard import DashboardView
+from .tags import TagDetailView, TagListView
 from .cards import ColumnCardCreateView, CardDetailView, CardMoveView, PinnedCardListView, SearchView
 
 urlpatterns = [
@@ -24,4 +25,6 @@ urlpatterns = [
     path("cards/<uuid:pk>/", CardDetailView.as_view(), name="card-detail"),
     path("cards/<uuid:pk>/move/", CardMoveView.as_view(), name="card-move"),
     path("search/", SearchView.as_view(), name="search"),
+    path("tags/", TagListView.as_view(), name="tag-list"),
+    path("tags/<uuid:pk>/", TagDetailView.as_view(), name="tag-detail"),
 ]

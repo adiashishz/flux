@@ -1,3 +1,5 @@
+import { useContext } from "react"
+import { DragDisabledContext } from "@/features/board/dragContext"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { cn } from "@/lib/utils"
@@ -15,8 +17,9 @@ export function Card({ card, isBeingDragged }: CardProps) {
   const openEditor = useUIStore((s) => s.openEditor)
   const selected = useUIStore((s) => s.editorPanelOpen && s.selectedCardId === card.id)
 
+  const dragDisabled = useContext(DragDisabledContext)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: card.id, data: { type: "card" } })
+    useSortable({ id: card.id, data: { type: "card" }, disabled: dragDisabled })
 
   const style = { transform: CSS.Transform.toString(transform), transition }
 

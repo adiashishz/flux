@@ -6,10 +6,11 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from apps.workspace.demo_data import PERSONAL_BOARDS, WORKSPACES
-from apps.workspace.models import Board, Card, Workspace
+from apps.workspace.demo_data import PERSONAL_BOARDS, TAGS, WORKSPACES
+from apps.workspace.models import Board, Card, Tag, Workspace
 from apps.workspace.services.card_service import CardService
 from apps.workspace.services.column_service import ColumnService
+from apps.workspace.services.tag_service import TagService
 
 # Demo workspaces and personal boards get fixed ids, so a re-run (or --clear) finds and replaces
 # exactly the demo data and never touches anything else.
@@ -47,17 +48,18 @@ class Command(BaseCommand):
         ages = {}  # card id -> how long ago it was last edited
 
         with transaction.atomic():
+            tags = {name: TagService.create_tag(name, color) for name, color in TAGS.items()}
             # Workspaces list newest first, so create them in reverse to keep Studio on top.
             for ws in reversed(WORKSPACES):
                 workspace = Workspace.objects.create(id=demo_id("workspace", ws["title"]), title=ws["title"])
                 for position, board in enumerate(ws["boards"], start=1):
-                    self.create_board(board, today, ages, workspace=workspace, position=position * 1000)
+                    self.create_board(board, today, ages, tags, workspace=workspace, position=position * 1000)
 
             last = Board.objects.filter(workspace__isnull=True).order_by("position").last()
             start = (last.position if last else 0) + 1000
             for offset, board in enumerate(PERSONAL_BOARDS):
                 self.create_board(
-                    board, today, ages, board_id=demo_id("board", board["title"]), position=start + offset * 1000
+                    board, today, ages, tags, board_id=demo_id("board", board["title"]), position=start + offset * 1000
                 )
 
             # Backdate last-edited times last, after every save has stamped "now".
@@ -76,10 +78,12 @@ class Command(BaseCommand):
         cards += Card.objects.filter(column__board_id__in=demo_board_ids()).count()
         Workspace.objects.filter(id__in=demo_workspace_ids()).delete()
         Board.objects.filter(id__in=demo_board_ids()).delete()
+        # Demo tags go too, unless you've used them on your own cards.
+        Tag.objects.filter(name__in=TAGS, cards__isnull=True).delete()
         return cards
 
     @staticmethod
-    def create_board(spec, today, ages, *, workspace=None, board_id=None, position):
+    def create_board(spec, today, ages, tags, *, workspace=None, board_id=None, position):
         board = Board.objects.create(
             id=board_id or uuid.uuid4(),
             title=spec["title"],
@@ -98,6 +102,8 @@ class Command(BaseCommand):
                     changes["due_date"] = today + timedelta(days=item["due"])
                 if item["pinned"]:
                     changes["pinned"] = True
+                if item["tags"]:
+                    changes["tag_ids"] = [tags[name].id for name in item["tags"]]
                 if changes:
                     CardService.update_card(card.id, **changes)
                 ages[card.id] = item["age"]

@@ -26,6 +26,14 @@ export interface Board {
   last_activity_at: string | null
 }
 
+export type TagColor = "blue" | "purple" | "green" | "amber" | "red" | "gray"
+
+export interface Tag {
+  id: string
+  name: string
+  color: TagColor
+}
+
 export interface Card {
   id: string
   column_id: string
@@ -39,6 +47,7 @@ export interface Card {
   /** Counted by the server from the note's checklist items on every save. */
   checklist_done: number
   checklist_total: number
+  tags: Tag[]
   created_at: string
   updated_at: string
 }

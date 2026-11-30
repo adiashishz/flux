@@ -3,6 +3,7 @@ import {
   Check,
   CalendarDays,
   CheckSquare,
+  Tag as TagIcon,
   ChevronDown,
   ChevronLeft,
   Clock,
@@ -31,6 +32,8 @@ import formatDate from "@/utils/formatDate"
 import { MOD_KEY } from "@/utils/platform"
 import { TipTapEditor } from "./components/TipTapEditor"
 import { DueDatePicker } from "./components/DueDatePicker"
+import { TagPicker } from "@/features/tags/TagPicker"
+import { useCreateTag, useTags, useUpdateTag } from "@/hooks/queries/useTags"
 import { checklistStats, parseNoteJSON, readingMinutes, wordCount, type ChecklistStats } from "./noteStats"
 import type { BoardDetail, CardDetail } from "@/types"
 
@@ -55,6 +58,9 @@ export function EditorPanel() {
   const { mutate: updateCard } = update
   const { mutate: deleteCard } = useDeleteCard(boardId)
   const { mutate: moveCard, isPending: moving } = useMoveCard(boardId)
+  const { data: allTags = [] } = useTags()
+  const { mutateAsync: createTag } = useCreateTag()
+  const { mutate: updateTag } = useUpdateTag()
 
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
@@ -162,6 +168,10 @@ export function EditorPanel() {
     if (card) updateCard({ id: card.id, data: { due_date } })
   }
 
+  function handleTags(tag_ids: string[]) {
+    if (card) updateCard({ id: card.id, data: { tag_ids } })
+  }
+
   function handlePin() {
     if (card) updateCard({ id: card.id, data: { pinned: !card.pinned } })
   }
@@ -264,7 +274,20 @@ export function EditorPanel() {
               className="mt-1.5 w-full bg-transparent text-[15px] text-text-2 outline-none placeholder:text-text-4"
             />
 
-            <Properties card={card} checklist={checklist} onDueDateChange={handleDueDate} />
+            <Properties
+              card={card}
+              checklist={checklist}
+              onDueDateChange={handleDueDate}
+              tagPicker={
+                <TagPicker
+                  allTags={allTags}
+                  selected={card.tags ?? []}
+                  onChange={handleTags}
+                  onCreate={(name) => createTag({ name })}
+                  onRecolor={(tag, color) => updateTag({ id: tag.id, data: { color } })}
+                />
+              }
+            />
             <hr className="mt-6 mb-6.5 border-0 border-t border-border-subtle" />
 
             <div className={focus ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
@@ -416,10 +439,12 @@ function Properties({
   card,
   checklist,
   onDueDateChange,
+  tagPicker,
 }: {
   card: CardDetail
   checklist: ChecklistStats
   onDueDateChange: (value: string | null) => void
+  tagPicker: React.ReactNode
 }) {
   const pct = checklist.total ? Math.round((100 * checklist.done) / checklist.total) : 0
   const complete = checklist.total > 0 && checklist.done === checklist.total
@@ -459,6 +484,11 @@ function Properties({
         Updated
       </dt>
       <dd className="flex h-7 items-center text-text">{updatedLabel}</dd>
+      <dt className="flex h-7 items-center gap-2 text-text-3">
+        <TagIcon size={14} aria-hidden="true" />
+        Tags
+      </dt>
+      <dd className="flex min-h-7 items-center">{tagPicker}</dd>
     </dl>
   )
 }

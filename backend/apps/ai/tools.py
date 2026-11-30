@@ -13,11 +13,13 @@ from apps.ai.services.search import semantic_search
 from apps.workspace.models import Board, Card, Column
 from apps.workspace.selectors.board_selectors import get_board_detail, list_boards
 from apps.workspace.services.card_service import CardService
+from apps.workspace.services.tag_service import TagService
 
 TITLE_MAX = 500
 DESCRIPTION_MAX = 2000
 MAX_CARDS_PER_COLUMN = 100
 UUID_SCHEMA = {"type": "string", "description": "UUID"}
+MAX_TAGS = 10
 
 
 _board_scope = ContextVar("tool_board_scope", default=None)
@@ -100,6 +102,7 @@ def _card_summary(card):
         "board_id": str(card.column.board_id),
         "due_date": card.due_date.isoformat() if card.due_date else None,
         "pinned": card.pinned,
+        "tags": [tag.name for tag in card.tags.all()],
     }
 
 
@@ -138,6 +141,7 @@ def get_board_tool(arguments):
                         "title": card.title,
                         "due_date": card.due_date.isoformat() if card.due_date else None,
                         "pinned": card.pinned,
+                        "tags": [tag.name for tag in card.tags.all()],
                     }
                     for card in list(column.cards.all())[:MAX_CARDS_PER_COLUMN]
                 ],
@@ -191,8 +195,18 @@ def update_card_tool(arguments):
         if not isinstance(arguments["pinned"], bool):
             raise ToolError("'pinned' must be true or false.")
         changes["pinned"] = arguments["pinned"]
+    if "tags" in arguments:
+        names = arguments["tags"]
+        if not isinstance(names, list) or not all(isinstance(n, str) and n.strip() for n in names):
+            raise ToolError("'tags' must be a list of tag names (an empty list removes all tags).")
+        if len(names) > MAX_TAGS:
+            raise ToolError(f"At most {MAX_TAGS} tags per card.")
+        try:
+            changes["tag_ids"] = [tag.id for tag in TagService.get_or_create_by_names(names)]
+        except ValidationError as error:
+            raise ToolError(f"Invalid tag name: {error.detail}")
     if not changes:
-        raise ToolError("Provide at least one of 'title', 'description', 'due_date' or 'pinned'.")
+        raise ToolError("Provide at least one of 'title', 'description', 'due_date', 'pinned' or 'tags'.")
     updated = CardService.update_card(card.id, **changes)
     updated.column = card.column
     return _card_summary(updated)
@@ -241,7 +255,7 @@ TOOLS = [
     ),
     Tool(
         "get_board",
-        "Get a board with its columns and cards (ids, titles, due dates, pins). Use it before moving or creating cards.",
+        "Get a board with its columns and cards (ids, titles, due dates, pins, tags). Use it before moving or creating cards.",
         _schema({"board_id": UUID_SCHEMA}, ["board_id"]),
         get_board_tool,
     ),
@@ -262,7 +276,7 @@ TOOLS = [
     ),
     Tool(
         "update_card",
-        "Change a card's title, short description, due date or pin. It cannot edit the card's notes.",
+        "Change a card's title, short description, due date, pin or tags. It cannot edit the card's notes.",
         _schema(
             {
                 "card_id": UUID_SCHEMA,
@@ -273,6 +287,11 @@ TOOLS = [
                     "description": "Due date as YYYY-MM-DD, or an empty string to clear it",
                 },
                 "pinned": {"type": "boolean", "description": "Pin the card to the sidebar, or unpin it"},
+                "tags": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Replace the card's tags with these names (missing tags are created; [] removes all)",
+                },
             },
             ["card_id"],
         ),

@@ -1,14 +1,14 @@
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.workspace.models import Card, Column
+from apps.workspace.models import Card, Column, Tag
 from apps.workspace.services.note_content import checklist_counts, preview_text
 
 
 class CardService:
     POSITION_STEP = 1000
     REBALANCE_THRESHOLD = 10
-    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned")
+    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned", "tag_ids")
 
     @staticmethod
     @transaction.atomic
@@ -36,6 +36,13 @@ class CardService:
             raise ValidationError({field: "This field cannot be updated." for field in unknown})
 
         update_fields = []
+        if "tag_ids" in fields:
+            tag_ids = [str(t.id) if hasattr(t, "id") else str(t) for t in fields.pop("tag_ids")]
+            tags = list(Tag.objects.filter(id__in=tag_ids))
+            if len(tags) != len(set(tag_ids)):
+                raise ValidationError({"tag_ids": "One or more tags don't exist."})
+            card.tags.set(tags)
+
         if "pinned" in fields:
             pinned = bool(fields.pop("pinned"))
             if pinned and card.pinned_at is None:

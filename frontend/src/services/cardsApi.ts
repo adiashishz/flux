@@ -1,7 +1,7 @@
 import { api } from "./api"
 import type { Card, CardDetail, PinnedCard } from "@/types"
 
-export type CardUpdate = Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "due_date" | "pinned">>
+export type CardUpdate = Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "due_date" | "pinned">> & { tag_ids?: string[] }
 
 export const getCard = (id: string) =>
   api.get<CardDetail>(`/cards/${id}/`).then(r => r.data)

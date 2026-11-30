@@ -15,6 +15,7 @@ class Card(BaseModel):
     # Counted from the note's checklist items on every content save (see CardService.update_card).
     checklist_done = models.PositiveIntegerField(default=0)
     checklist_total = models.PositiveIntegerField(default=0)
+    tags = models.ManyToManyField("workspace.Tag", blank=True, related_name="cards")
 
     class Meta:
         ordering = ["position"]

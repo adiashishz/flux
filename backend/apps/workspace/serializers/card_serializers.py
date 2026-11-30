@@ -1,8 +1,15 @@
 from rest_framework import serializers
-from apps.workspace.models import Card
+from apps.workspace.models import Card, Tag
+
+
+class TagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
+        fields = ["id", "name", "color"]
+        read_only_fields = ["id"]
 
 # Card details shared by the board (list) and note (detail) serializers.
-CARD_DETAIL_FIELDS = ["due_date", "pinned", "checklist_done", "checklist_total"]
+CARD_DETAIL_FIELDS = ["due_date", "pinned", "checklist_done", "checklist_total", "tags", "tag_ids"]
 CARD_DETAIL_READ_ONLY = ["checklist_done", "checklist_total"]
 
 
@@ -10,6 +17,8 @@ class CardSerializer(serializers.ModelSerializer):
     column_id = serializers.UUIDField(source="column.id", read_only=True)
     # Writes go to CardService, which turns pinned into pinned_at; reads use Card.pinned.
     pinned = serializers.BooleanField(required=False)
+    tags = TagSerializer(many=True, read_only=True)
+    tag_ids = serializers.PrimaryKeyRelatedField(many=True, queryset=Tag.objects.all(), required=False, write_only=True)
 
     class Meta:
         model = Card
@@ -21,6 +30,8 @@ class CardDetailSerializer(serializers.ModelSerializer):
     column_id = serializers.UUIDField(source="column.id", read_only=True)
     column_title = serializers.CharField(source="column.title", read_only=True)
     pinned = serializers.BooleanField(required=False)
+    tags = TagSerializer(many=True, read_only=True)
+    tag_ids = serializers.PrimaryKeyRelatedField(many=True, queryset=Tag.objects.all(), required=False, write_only=True)
 
     class Meta:
         model = Card
