@@ -65,6 +65,7 @@ uv run python manage.py runserver 7000          # API on :7000
 uv run python manage.py makemigrations          # only when models change
 uv run python manage.py migrate                 # only when models change
 uv run python manage.py embed_cards             # backfill card embeddings (first run downloads the model)
+uv run python manage.py seed_demo               # or: make seed — demo data from the redesign mockups (--clear removes it)
 uv run celery -A config worker -l info          # or: make worker (embeds cards after saves)
 uv run pytest                                   # or: make test (needs make dev first)
 ```

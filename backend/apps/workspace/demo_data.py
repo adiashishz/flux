@@ -1,0 +1,352 @@
+"""Demo content matching the "Flux Redesign" canvas: used by `manage.py seed_demo`.
+
+Due dates are offsets in days from the day you seed, so "overdue", "today" and "this week" stay true.
+`age` is how long ago the card was last edited (sets updated_at), which drives the "3h" / "2d" labels
+and the Home page's "Gone quiet" list (14+ days).
+"""
+from datetime import timedelta
+
+M = timedelta(minutes=1)
+H = timedelta(hours=1)
+D = timedelta(days=1)
+
+
+# --- TipTap JSON builders -------------------------------------------------------------------------
+
+def text(value):
+    return {"type": "text", "text": value}
+
+
+def p(value):
+    return {"type": "paragraph", "content": [text(value)]} if value else {"type": "paragraph"}
+
+
+def h(value, level=2):
+    return {"type": "heading", "attrs": {"level": level}, "content": [text(value)]}
+
+
+def ul(*items):
+    return {"type": "bulletList", "content": [{"type": "listItem", "content": [p(item)]} for item in items]}
+
+
+def todo(*items):
+    """items: (text, checked) pairs."""
+    return {
+        "type": "taskList",
+        "content": [
+            {"type": "taskItem", "attrs": {"checked": checked}, "content": [p(label)]} for label, checked in items
+        ],
+    }
+
+
+def quote(value):
+    return {"type": "blockquote", "content": [p(value)]}
+
+
+def doc(*blocks):
+    return {"type": "doc", "content": list(blocks)}
+
+
+def card(title, description="", note=None, due=None, pinned=False, age=1 * H):
+    return {"title": title, "description": description, "note": note, "due": due, "pinned": pinned, "age": age}
+
+
+# --- Notes ------------------------------------------------------------------------------------------
+
+LAUNCH_ANNOUNCEMENT = doc(
+    h("The angle"),
+    p("Lead with the problem people already feel: notes in one app, tasks in another, and nothing that "
+      "connects the two. Flux keeps the thinking next to the work. Quotes come from the beta feedback synthesis."),
+    ul(
+        "Open on the moment of switching apps mid-thought",
+        "Show a card turning into a full note in one click",
+        "Close with search that understands what you meant",
+    ),
+    h("Checklist"),
+    todo(
+        ("Draft three headline options", True),
+        ("Pull two quotes from beta feedback", True),
+        ("Screenshots in light and dark", False),
+        ("Move to Review when the draft is done", False),
+    ),
+    quote("I stopped keeping a separate notes doc for every project. The card is the doc. — beta tester"),
+)
+
+BETA_FEEDBACK = doc(
+    p("42 people answered the beta survey. Three themes came up again and again, and they line up with what "
+      "we heard in the round 2 interviews."),
+    h("1. Speed"),
+    p("“It feels instant. I never wait for the board to load.” Speed is the first thing people mention, "
+      "before any feature."),
+    h("2. Keyboard first"),
+    p("Power users want every action on a shortcut. Most requested: move card, set due date, open search."),
+    h("3. Search that understands"),
+    p("Several testers found old notes by describing them, not by keyword. This belongs on the landing page."),
+    h("Next steps"),
+    todo(
+        ("Tag every response by theme", True),
+        ("Pull top quotes for the announcement", True),
+        ("Share summary with the team", True),
+        ("Turn shortcut requests into cards", False),
+        ("Follow up with five power users", False),
+    ),
+)
+
+PRESS_KIT = doc(
+    p("Everything a journalist needs in one zip, linked from the press page."),
+    todo(
+        ("Logo lockups (SVG + PNG)", True),
+        ("Product shots, light and dark", False),
+        ("Founder headshots", False),
+        ("One-page fact sheet", False),
+        ("Boilerplate paragraph", False),
+    ),
+)
+
+RELEASE_NOTES = doc(
+    h("Flux 2.0"),
+    ul(
+        "Semantic search: find cards by what they mean",
+        "Ask AI: an assistant that can read and change your boards",
+        "Plan my week: picks the cards that matter and spreads them over the week",
+        "Faster drag and drop",
+    ),
+    todo(
+        ("Feature list", True), ("Screenshots", True), ("Upgrade notes", True),
+        ("Known issues", True), ("Review with support", True), ("Schedule the post", True),
+    ),
+)
+
+DEMO_VIDEO = doc(
+    p("Final cut is 1:42. Captions added."),
+    todo(("Script", True), ("Record", True), ("Edit", True), ("Captions", True)),
+)
+
+ONBOARDING_EMAILS = doc(
+    h("Sequence"),
+    ul(
+        "Day 0 — welcome, one tip: press ⌘K",
+        "Day 2 — make your first board from a template",
+        "Day 5 — invite them to try search by meaning",
+    ),
+    p("Keep each email under 120 words. One link per email."),
+)
+
+COMPETITOR_PRICING = doc(
+    p("Compare tiers across the three closest tools and note where we undercut."),
+    todo(("Collect current pricing pages", False), ("Build comparison table", False), ("Write recommendation", False)),
+)
+
+ANALYTICS_SPEC = doc(
+    h("Activation"),
+    p("Activation = first card with a note within 24 hours of sign-up."),
+    h("Charts"),
+    ul("Daily activations", "Cards created per active user", "Search queries per day, keyword vs meaning"),
+)
+
+INTERVIEWS_ROUND_2 = doc(
+    p("Eight interviews, 30 minutes each. Recruited from the waitlist."),
+    quote("It feels instant. I never wait for the board to load."),
+    quote("I search for the vibe of a note, not the exact words."),
+    h("Patterns"),
+    ul(
+        "Everyone keeps a separate notes app next to their task tool",
+        "Keyboard users hate reaching for the mouse to set dates",
+        "Dark mode is a must, not a nice-to-have",
+    ),
+)
+
+PERFORMANCE_BUDGET = doc(
+    h("Targets"),
+    ul("Board open under 200ms on a cold cache", "Drag at 60fps with 200 cards", "Search results under 300ms"),
+    todo(("Measure current board load", True), ("Profile drag on a large board", False), ("Add a perf check to CI", False)),
+)
+
+WEEKLY_PLAN = doc(
+    h("This week"),
+    ul(
+        "Mon — choose the launch date, record the demo",
+        "Wed — release notes",
+        "Thu — finish the launch announcement before the newsletter",
+        "Fri — pick a landing page direction",
+    ),
+    h("Next week"),
+    ul("Press kit", "Onboarding emails", "Hiring: second-round interviews"),
+)
+
+PRAGMATIC_PROGRAMMER = doc(
+    h("Notes"),
+    ul("Tracer bullets: build a thin end-to-end slice first", "Don't live with broken windows", "DRY is about knowledge, not code"),
+    todo(("Chapters 1–3", True), ("Chapters 4–6", True), ("Chapters 7–9", False)),
+)
+
+LISBON_PACKING = doc(
+    todo(
+        ("Passport", False), ("Adapters", True), ("Walking shoes", True),
+        ("Rain jacket", False), ("Camera + charger", False),
+    ),
+)
+
+LISBON_FOOD = doc(
+    p("Places people keep recommending."),
+    ul("Pastéis de nata at the old bakery near the monastery", "Seafood in Cais do Sodré", "Sunset from a miradouro"),
+)
+
+CONFIG_PARSER = doc(
+    p("Parse the dotfiles manifest: TOML first, YAML later."),
+    todo(("Pick a parser library", True), ("Error messages with line numbers", False), ("Tests for nested tables", False)),
+)
+
+
+# --- Workspaces and boards --------------------------------------------------------------------------
+# Each board: title, description, [(column title, [cards])]
+
+WORKSPACES = [
+    {
+        "title": "Studio",
+        "boards": [
+            {
+                "title": "Product Launch",
+                "description": "Everything we need to ship v2 — copy, research, and release tasks.",
+                "columns": [
+                    ("To do", [
+                        card("Competitor pricing review", "Compare tiers across the three closest tools.",
+                             COMPETITOR_PRICING, due=-2, age=3 * H),
+                        card("Press kit assets", "Logo lockups, product shots in light and dark, founder headshots.",
+                             PRESS_KIT, due=4, age=1 * D),
+                        card("Onboarding email sequence", "", ONBOARDING_EMAILS, age=2 * D),
+                        card("Pricing page FAQ", age=4 * D),
+                    ]),
+                    ("In progress", [
+                        card("Write launch announcement", "Blog post + newsletter, ~600 words",
+                             LAUNCH_ANNOUNCEMENT, due=0, pinned=True, age=12 * M),
+                        card("Beta feedback synthesis", "", BETA_FEEDBACK, due=1, pinned=True, age=1 * H),
+                        card("Landing page hero", "Two directions in review — calm product shot vs. animated board.",
+                             due=3, age=5 * H),
+                    ]),
+                    ("Review", [
+                        card("Release notes v2.0", "", RELEASE_NOTES, age=30 * M),
+                        card("Analytics dashboard spec", "", ANALYTICS_SPEC, due=6, age=1 * D),
+                    ]),
+                    ("Done", [
+                        card("Choose launch date", "Tuesday, after the newsletter goes out.", age=3 * D),
+                        card("Record demo video", "", DEMO_VIDEO, age=4 * D),
+                        card("Set up waitlist", age=7 * D),
+                    ]),
+                ],
+            },
+            {
+                "title": "Brand Refresh",
+                "description": "New logo, colours and type for the v2 launch.",
+                "columns": [
+                    ("To do", [
+                        card("Landing page copy", "Rewrite the hero and the three feature blocks.", due=5, age=6 * H),
+                        card("Social preview images", age=2 * D),
+                    ]),
+                    ("In progress", [
+                        card("Colour palette", "Warm greys, one indigo accent. Check contrast in dark mode.", age=2 * H),
+                        card("Typography pairing", "Inter for UI; test a serif for marketing headlines.", age=1 * D),
+                    ]),
+                    ("Done", [card("Logo exploration", "The wave mark won.", age=5 * D)]),
+                ],
+            },
+            {
+                "title": "Hiring Pipeline",
+                "description": "Open roles and where each search stands.",
+                "columns": [
+                    ("Sourcing", [
+                        card("Product designer", "Portfolio review with the team on Friday.", due=4, age=1 * D),
+                    ]),
+                    ("Interviewing", [
+                        card("Senior frontend engineer", "Second-round take-home review.",
+                             doc(todo(("Write the take-home", True), ("Book reviewers", True), ("Debrief", False))),
+                             due=2, age=4 * H),
+                    ]),
+                    ("Offer", []),
+                ],
+            },
+        ],
+    },
+    {
+        "title": "Research",
+        "boards": [
+            {
+                "title": "User Research",
+                "description": "Interviews, surveys and what we learned.",
+                "columns": [
+                    ("Planned", [card("Round 3 interviews", "Focus on teams, not solo users.", due=10, age=2 * D)]),
+                    ("Done", [card("Interview notes — round 2", "", INTERVIEWS_ROUND_2, age=3 * D)]),
+                ],
+            },
+            {
+                "title": "Performance",
+                "description": "Keeping Flux fast.",
+                "columns": [
+                    ("To do", [card("Performance budget", "", PERFORMANCE_BUDGET, age=6 * D)]),
+                    ("Doing", [card("Lazy-load the editor", "TipTap is the biggest chunk in the bundle.", age=2 * D)]),
+                ],
+            },
+        ],
+    },
+    {
+        "title": "Home & Life",
+        "boards": [
+            {
+                "title": "Trip to Lisbon",
+                "description": "Bookings, packing, places to eat.",
+                "columns": [
+                    ("To do", [
+                        card("Book Lisbon hotel", "Somewhere walkable to Alfama.", due=0, age=1 * D),
+                        card("Renew passport", "Expires before the trip.", age=16 * D),
+                        card("Packing list", "", LISBON_PACKING, age=2 * D),
+                    ]),
+                    ("Ideas", [card("Places to eat", "", LISBON_FOOD, age=1 * timedelta(weeks=1))]),
+                    ("Booked", [card("Flights", "Arrive Thursday morning.", age=2 * timedelta(weeks=1))]),
+                ],
+            },
+            {
+                "title": "Home Projects",
+                "description": "Small fixes and bigger plans.",
+                "columns": [
+                    ("To do", [card("Fix the balcony door", age=9 * D), card("Plant herbs", age=3 * D)]),
+                    ("Done", [card("Book the boiler service", age=12 * D)]),
+                ],
+            },
+        ],
+    },
+]
+
+PERSONAL_BOARDS = [
+    {
+        "title": "Weekly Planning",
+        "description": "This week, next week, someday.",
+        "columns": [
+            ("This week", [card("Plan next week", "", WEEKLY_PLAN, due=4, age=1 * H)]),
+            ("Next week", [card("Quarterly goals draft", "Three outcomes, no more.", age=2 * D)]),
+            ("Someday", [card("Learn Portuguese basics", age=10 * D)]),
+        ],
+    },
+    {
+        "title": "Reading List",
+        "description": "Books and long reads, with notes.",
+        "columns": [
+            ("Reading", [
+                card("The Pragmatic Programmer", "", PRAGMATIC_PROGRAMMER, age=1 * D),
+                card("Deep Work — part 2", "Rules 3 and 4.", age=3 * D),
+            ]),
+            ("Up next", [card("Shape Up", age=5 * D), card("Designing Data-Intensive Applications", age=8 * D)]),
+            ("Finished", [card("A Philosophy of Software Design", "Deep modules, shallow interfaces.", age=20 * D)]),
+        ],
+    },
+    {
+        "title": "Side Project",
+        "description": "A small CLI for tidying dotfiles.",
+        "columns": [
+            ("To do", [
+                card("Config file parser", "", CONFIG_PARSER, age=21 * D),
+                card("Write the README", age=15 * D),
+            ]),
+            ("Doing", [card("Symlink planner", "Dry-run first, then apply.", age=3 * timedelta(weeks=1))]),
+        ],
+    },
+]
