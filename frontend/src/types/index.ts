@@ -19,6 +19,11 @@ export interface Board {
   created_at: string
   updated_at: string
   column_count: number
+  /** Board list endpoints only: progress across the board's cards. */
+  card_count: number
+  done_count: number
+  /** Latest card edit on the board, or null when it has no cards. */
+  last_activity_at: string | null
 }
 
 export interface Card {
@@ -130,4 +135,78 @@ export interface AiStatus {
   provider: string
   model: string
   problem: string | null
+}
+
+/** A card as Home lists it, with enough board context to open it. */
+export interface HomeCard {
+  id: string
+  title: string
+  due_date: string | null
+  pinned: boolean
+  checklist_done: number
+  checklist_total: number
+  updated_at: string
+  column_id: string
+  column_title: string
+  board_id: string
+  board_title: string
+  workspace_id: string | null
+}
+
+export interface HomeBoard extends Board {
+  workspace_title: string | null
+  columns: { id: string; title: string; is_done: boolean }[]
+}
+
+export interface HomeSummary {
+  open_cards: number
+  active_boards: number
+  due_today: number
+  overdue: number
+  quiet: number
+}
+
+export interface HomeData {
+  today: string
+  summary: HomeSummary
+  this_week: HomeCard[]
+  recent: HomeCard[]
+  quiet: HomeCard[]
+  boards: HomeBoard[]
+}
+
+export type ColumnStatus = "todo" | "in_progress" | "review" | "done"
+
+export type StatusCounts = Record<ColumnStatus, number>
+
+export interface DashboardBoard extends Board {
+  workspace_title: string | null
+  todo_count: number
+  in_progress_count: number
+  review_count: number
+  due_week_count: number
+  overdue_count: number
+}
+
+export interface DashboardGroup extends StatusCounts {
+  /** Workspace id, or "personal" */
+  key: string
+  title: string
+}
+
+export interface DashboardTotals extends StatusCounts {
+  boards: number
+  workspaces: number
+  cards: number
+  open: number
+  due_week: number
+  overdue: number
+}
+
+export interface DashboardData {
+  today: string
+  totals: DashboardTotals
+  groups: DashboardGroup[]
+  boards: DashboardBoard[]
+  due: HomeCard[]
 }

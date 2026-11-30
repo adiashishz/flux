@@ -3,14 +3,18 @@ import { AppLayout } from "@/components/layout/AppLayout"
 import { BoardList } from "@/features/board/BoardList"
 import { BoardView } from "@/features/board/BoardView"
 import { WorkspaceList } from "@/features/workspace/WorkspaceList"
+import { HomePage } from "@/features/home/HomePage"
+import { DashboardPage } from "@/features/dashboard/DashboardPage"
 
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppLayout />,
     children: [
-      { index: true, element: <Navigate to="/boards" replace /> },
-      { path: "boards", element: <BoardList /> },
+      { index: true, element: <HomePage /> },
+      { path: "dashboard", element: <DashboardPage /> },
+      // The old personal board list is part of the Dashboard now.
+      { path: "boards", element: <Navigate to="/dashboard" replace /> },
       { path: "boards/:id", element: <BoardView /> },
       { path: "workspaces", element: <WorkspaceList /> },
       { path: "workspaces/:workspaceId", element: <BoardList /> },

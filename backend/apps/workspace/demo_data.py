@@ -247,7 +247,12 @@ WORKSPACES = [
                         card("Colour palette", "Warm greys, one indigo accent. Check contrast in dark mode.", age=2 * H),
                         card("Typography pairing", "Inter for UI; test a serif for marketing headlines.", age=1 * D),
                     ]),
-                    ("Done", [card("Logo exploration", "The wave mark won.", age=5 * D)]),
+                    ("Review", [card("Colour tokens v2", "Light and dark values for every token.", due=4, age=3 * H)]),
+                    ("Done", [
+                        card("Logo exploration", "The wave mark won.", age=5 * D),
+                        card("Mood board", age=8 * D),
+                        card("Brand audit", "What we keep, what we drop.", age=12 * D),
+                    ]),
                 ],
             },
             {
@@ -286,6 +291,36 @@ WORKSPACES = [
                     ("Doing", [card("Lazy-load the editor", "TipTap is the biggest chunk in the bundle.", age=2 * D)]),
                 ],
             },
+            {
+                "title": "Usability Tests",
+                "description": "Five-person tests on each new flow.",
+                "columns": [
+                    ("Planned", [card("Test the quick capture flow", age=5 * D)]),
+                    ("In progress", [card("Search by meaning — round 1", "Three of five sessions done.", age=5 * D)]),
+                    ("Done", [
+                        card("Onboarding test", "Two people missed the \u2318K hint.", age=9 * D),
+                        card("Board drag test", age=11 * D),
+                        card("Dark mode test", age=13 * D),
+                    ]),
+                ],
+            },
+            {
+                "title": "Market Sizing",
+                "description": "Who needs notes and tasks in one place.",
+                "columns": [
+                    ("To do", [card("Count small agencies", age=8 * D), card("Freelancer survey", age=9 * D)]),
+                    ("In progress", [card("Pricing sensitivity", "Van Westendorp on the waitlist.", age=7 * D)]),
+                    ("Done", [card("Top-down estimate", age=10 * D)]),
+                ],
+            },
+            {
+                "title": "Competitor Watch",
+                "description": "What the closest tools ship, monthly.",
+                "columns": [
+                    ("To do", [card("November changelog review", age=15 * D), card("Pricing page snapshots", age=16 * D)]),
+                    ("Done", [card("October changelog review", age=30 * D)]),
+                ],
+            },
         ],
     },
     {
@@ -305,7 +340,7 @@ WORKSPACES = [
                 ],
             },
             {
-                "title": "Home Projects",
+                "title": "Home Renovation",
                 "description": "Small fixes and bigger plans.",
                 "columns": [
                     ("To do", [card("Fix the balcony door", age=9 * D), card("Plant herbs", age=3 * D)]),

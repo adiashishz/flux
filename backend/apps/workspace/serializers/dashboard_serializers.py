@@ -1,0 +1,54 @@
+from rest_framework import serializers
+
+from apps.workspace.models import Board
+from .board_serializers import BoardSerializer
+from .home_serializers import HomeCardSerializer
+
+
+class DashboardBoardSerializer(BoardSerializer):
+    workspace_title = serializers.CharField(source="workspace.title", read_only=True, allow_null=True, default=None)
+    todo_count = serializers.SerializerMethodField()
+    in_progress_count = serializers.IntegerField(read_only=True)
+    review_count = serializers.IntegerField(read_only=True)
+    due_week_count = serializers.IntegerField(read_only=True)
+    overdue_count = serializers.IntegerField(read_only=True)
+
+    class Meta(BoardSerializer.Meta):
+        model = Board
+        fields = [
+            *BoardSerializer.Meta.fields,
+            "workspace_title", "todo_count", "in_progress_count", "review_count", "due_week_count", "overdue_count",
+        ]
+
+    def get_todo_count(self, board):
+        return board.status_counts["todo"]
+
+
+class DashboardTotalsSerializer(serializers.Serializer):
+    boards = serializers.IntegerField()
+    workspaces = serializers.IntegerField()
+    cards = serializers.IntegerField()
+    open = serializers.IntegerField()
+    todo = serializers.IntegerField()
+    in_progress = serializers.IntegerField()
+    review = serializers.IntegerField()
+    done = serializers.IntegerField()
+    due_week = serializers.IntegerField()
+    overdue = serializers.IntegerField()
+
+
+class DashboardGroupSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    title = serializers.CharField()
+    todo = serializers.IntegerField()
+    in_progress = serializers.IntegerField()
+    review = serializers.IntegerField()
+    done = serializers.IntegerField()
+
+
+class DashboardSerializer(serializers.Serializer):
+    today = serializers.DateField()
+    totals = DashboardTotalsSerializer()
+    groups = DashboardGroupSerializer(many=True)
+    boards = DashboardBoardSerializer(many=True)
+    due = HomeCardSerializer(many=True)

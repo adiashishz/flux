@@ -37,6 +37,13 @@
   --color-warning-ink: #7A4708;
   --color-warning-border: #F1E3CC;
 
+  /* Card status by column (dashboard bars). Validated with the dataviz palette checks:
+     CVD-separated in both themes; "todo" is a deliberate neutral. */
+  --color-status-todo: #8E8D88;
+  --color-status-progress: #3E63DD;
+  --color-status-review: #DE8F2E;
+  --color-status-done: #1F7A4C;
+
   /* shadcn primitive names, mapped onto the palette. Note: shadcn's "accent" is a
      hover background, not the brand colour — use `brand` for that. */
   --color-background: var(--color-bg);
@@ -97,6 +104,10 @@
   --color-warning-soft: #26211A;
   --color-warning-ink: #F0C987;
   --color-warning-border: #4A3A22;
+  --color-status-todo: #74736E;
+  --color-status-progress: #6F86E8;
+  --color-status-review: #D48C2C;
+  --color-status-done: #278556;
 }
 
 @layer base {
