@@ -139,7 +139,7 @@ export function Sidebar() {
     deleteWorkspace(ws.id, {
       onSuccess: () => {
         setExpanded((ids) => ids.filter((x) => x !== ws.id))
-        if (pathname.startsWith(`/workspaces/${ws.id}`)) navigate("/boards")
+        if (pathname.startsWith(`/workspaces/${ws.id}`)) navigate("/dashboard")
       },
     })
   }
@@ -185,9 +185,9 @@ export function Sidebar() {
           <NavItem icon={<Home size={16} />} label="Home" active={pathname === "/"} onClick={() => navigate("/")} />
           <NavItem
             icon={<LayoutGrid size={16} />}
-            label="My Boards"
-            active={pathname === "/boards" || pathname.startsWith("/boards/")}
-            onClick={() => navigate("/boards")}
+            label="Dashboard"
+            active={pathname === "/dashboard" || pathname.startsWith("/boards/")}
+            onClick={() => navigate("/dashboard")}
           />
 
           {/* Pinned cards */}

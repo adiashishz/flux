@@ -254,7 +254,7 @@ export function BoardView() {
               {workspace?.title ?? "Workspace"}
             </Link>
           ) : (
-            <Link to="/boards" className="truncate hover:text-text">My Boards</Link>
+            <Link to="/dashboard" className="truncate hover:text-text">Dashboard</Link>
           )}
           <span aria-hidden="true" className="text-text-4">/</span>
           <span aria-current="page" className="truncate font-medium text-text">{board.title}</span>

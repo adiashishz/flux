@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as boardsApi from "@/services/boardsApi"
 import { workspaceKeys } from "./useWorkspaces"
-import { homeKeys } from "./useHome"
+import { invalidateSummaries } from "./useHome"
 
 export const boardKeys = {
   all: ["boards"] as const,
@@ -26,7 +26,7 @@ export function useCreatePersonalBoard() {
     mutationFn: (data: { title: string; description?: string }) => boardsApi.createBoard(data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.all })
-      qc.invalidateQueries({ queryKey: homeKeys.all })
+      invalidateSummaries(qc)
     },
   })
 }
@@ -38,7 +38,7 @@ export function useUpdateBoard() {
       boardsApi.updateBoard(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.all })
-      qc.invalidateQueries({ queryKey: homeKeys.all })
+      invalidateSummaries(qc)
     },
   })
 }
@@ -49,7 +49,7 @@ export function useDeleteBoard() {
     mutationFn: (id: string) => boardsApi.deleteBoard(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.all })
-      qc.invalidateQueries({ queryKey: homeKeys.all })
+      invalidateSummaries(qc)
     },
   })
 }

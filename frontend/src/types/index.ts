@@ -174,3 +174,39 @@ export interface HomeData {
   quiet: HomeCard[]
   boards: HomeBoard[]
 }
+
+export type ColumnStatus = "todo" | "in_progress" | "review" | "done"
+
+export type StatusCounts = Record<ColumnStatus, number>
+
+export interface DashboardBoard extends Board {
+  workspace_title: string | null
+  todo_count: number
+  in_progress_count: number
+  review_count: number
+  due_week_count: number
+  overdue_count: number
+}
+
+export interface DashboardGroup extends StatusCounts {
+  /** Workspace id, or "personal" */
+  key: string
+  title: string
+}
+
+export interface DashboardTotals extends StatusCounts {
+  boards: number
+  workspaces: number
+  cards: number
+  open: number
+  due_week: number
+  overdue: number
+}
+
+export interface DashboardData {
+  today: string
+  totals: DashboardTotals
+  groups: DashboardGroup[]
+  boards: DashboardBoard[]
+  due: HomeCard[]
+}

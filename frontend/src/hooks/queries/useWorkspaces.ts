@@ -1,6 +1,6 @@
 import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as workspacesApi from "@/services/workspacesApi"
-import { homeKeys } from "./useHome"
+import { invalidateSummaries } from "./useHome"
 
 export const workspaceKeys = {
   all: ["workspaces"] as const,
@@ -65,7 +65,7 @@ export function useCreateBoard(workspaceId: string) {
     mutationFn: (data: { title: string; description?: string }) => workspacesApi.createBoard(workspaceId, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
-      qc.invalidateQueries({ queryKey: homeKeys.all })
+      invalidateSummaries(qc)
     },
   })
 }

@@ -73,10 +73,10 @@ export function HomePage() {
                       Boards
                     </h2>
                     <Link
-                      to="/boards"
+                      to="/dashboard"
                       className="flex h-7.5 items-center gap-1 rounded-md px-2 text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text"
                     >
-                      My Boards <ArrowRight size={13} aria-hidden="true" />
+                      Dashboard <ArrowRight size={13} aria-hidden="true" />
                     </Link>
                     <button
                       onClick={() => setNewBoardOpen(true)}
@@ -96,7 +96,7 @@ export function HomePage() {
                         <BoardRow
                           key={board.id}
                           board={board}
-                          subtitle={board.workspace_title ?? "My Boards"}
+                          subtitle={board.workspace_title ?? "Personal"}
                           onOpen={() => navigate(boardPath(board.id, board.workspace_id))}
                           className="border-t border-border-subtle bg-surface first:border-t-0"
                         />

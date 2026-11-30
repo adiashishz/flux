@@ -35,6 +35,13 @@ def test_workspace_detail_boards_have_progress(client):
     assert [(r["card_count"], r["done_count"]) for r in rows] == [(3, 1), (0, 0)]
 
 
+def test_board_lists_keep_their_manual_order(client):
+    # Aggregate queries drop Meta.ordering, so the order must be explicit.
+    for position in (3000, 1000, 2000):
+        fill(BoardFactory(workspace=None, position=position, title=f"P{position}"))
+    assert [b["title"] for b in client.get("/api/v1/boards/").json()] == ["P1000", "P2000", "P3000"]
+
+
 def test_created_board_still_serializes(client):
     response = client.post("/api/v1/boards/", {"title": "New"}, format="json")
     assert response.status_code == 201

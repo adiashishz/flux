@@ -25,15 +25,21 @@ def open_cards():
     )
 
 
+def due_this_week(today):
+    """Open cards due before a week from today, overdue ones included, earliest first."""
+    return (
+        open_cards()
+        .filter(due_date__isnull=False, due_date__lt=today + timedelta(days=WEEK_DAYS))
+        .order_by("due_date", "column__board__title", "column__position", "position")
+    )
+
+
 def get_home(now=None):
     now = now or timezone.now()
     today = timezone.localdate(now)
     cards = open_cards()
 
-    this_week = list(
-        cards.filter(due_date__isnull=False, due_date__lt=today + timedelta(days=WEEK_DAYS))
-        .order_by("due_date", "column__board__title", "column__position", "position")[:THIS_WEEK_LIMIT]
-    )
+    this_week = list(due_this_week(today)[:THIS_WEEK_LIMIT])
     recent = list(cards.order_by("-updated_at")[:RECENT_LIMIT])
     quiet_cards = cards.filter(updated_at__lt=now - QUIET_AFTER)
     quiet = list(quiet_cards.order_by("updated_at")[:QUIET_LIMIT])

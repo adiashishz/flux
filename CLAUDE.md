@@ -19,7 +19,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 5. **No ViewSets** — each endpoint is a separate `APIView` subclass
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
-8. **Top-down data flow** — only `HomePage`, `WorkspaceList`, `BoardList`, `BoardView`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
+8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
 9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API.
 10. **3-layer API pattern** — `services/api.ts` → `services/*Api.ts` → `hooks/queries/use*.ts`. No business logic in hooks or services.
 
@@ -86,6 +86,7 @@ API docs: http://localhost:7000/api/docs/
 - **DRF auth disabled** — `DEFAULT_AUTHENTICATION_CLASSES: []`, `DEFAULT_PERMISSION_CLASSES: [AllowAny]` in both `base.py` and `development.py`
 - **`django.contrib.auth` in INSTALLED_APPS** — required by DRF even with auth disabled
 - **Settings module:** `DJANGO_SETTINGS_MODULE=config.settings.development` (set in `.env`)
+- **Dashboard:** `GET /api/v1/dashboard/` (`selectors/dashboard_selectors.py`). Card status comes from the column title (`constants.column_status`: Done, Review, In progress, else To do). Status colours are the `--color-status-*` tokens, checked with the dataviz palette validator.
 - **Home:** `GET /api/v1/home/` (`selectors/home_selectors.py`) returns everything the Home page shows in one request. "Open" cards are those not in a done column — `apps/workspace/constants.py` (`DONE_COLUMN_TITLES`, shared with plan-my-week). Board list endpoints annotate `card_count` / `done_count` / `last_activity_at` via `board_selectors.with_progress`.
 - **Service layer:** card create, update, and delete live in `CardService` (not in the views), so the HTTP API and the AI tools share one code path
 - **`apps/ai`:** `CardEmbedding` (pgvector, HNSW cosine index), `GET /api/v1/ai/search/?q=`, Celery task `embed_card` queued after commit by a `post_save` signal. Embeddings are skipped when the text hash and model are unchanged. A broker outage is logged and never fails a card save.
@@ -157,10 +158,11 @@ frontend/src/
 ### Routes
 ```
 /                                → HomePage (today: summary, quick capture, this week, boards, in progress, gone quiet)
-/boards                          → My Boards (personal)
-/boards/:id                      → BoardView
+/dashboard                       → DashboardPage (every board: stat tiles, status bars per workspace, due this week, board grid/list)
+/boards                          → redirect to /dashboard
+/boards/:id                      → BoardView (personal board)
 /workspaces                      → WorkspaceList
-/workspaces/:workspaceId         → BoardList (scoped)
+/workspaces/:workspaceId         → BoardList (that workspace's boards, drag to reorder)
 /workspaces/:workspaceId/boards/:id → BoardView
 ```
 

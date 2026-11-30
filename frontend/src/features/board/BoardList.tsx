@@ -20,7 +20,7 @@ import { CreateBoardDialog } from "./components/CreateBoardDialog"
 import { EditBoardDialog } from "./components/EditBoardDialog"
 import { BoardRow } from "./components/BoardRow"
 import { cn } from "@/utils/cn"
-import { useBoards, useDeleteBoard, useMoveBoard, boardKeys } from "@/hooks/queries/useBoards"
+import { useDeleteBoard, useMoveBoard } from "@/hooks/queries/useBoards"
 import { useWorkspace } from "@/hooks/queries/useWorkspaces"
 import { workspaceKeys } from "@/hooks/queries/useWorkspaces"
 import type { Board } from "@/types"
@@ -87,22 +87,16 @@ export function BoardList() {
   const { mutate: moveBoard } = useMoveBoard(workspaceId)
   const qc = useQueryClient()
 
-  const { data: personalBoards, isLoading: personalLoading } = useBoards()
-  const { data: workspace, isLoading: workspaceLoading } = useWorkspace(workspaceId)
-
-  const isWorkspaceMode = !!workspaceId
-  const boards: Board[] = isWorkspaceMode ? (workspace?.boards ?? []) : (personalBoards ?? [])
-  const isLoading = isWorkspaceMode ? workspaceLoading : personalLoading
-  const title = isWorkspaceMode ? (workspace?.title ?? "Loading…") : "My Boards"
-
-  const queryKey = isWorkspaceMode ? workspaceKeys.detail(workspaceId!) : boardKeys.all
+  // Workspace pages only: personal boards live on the Dashboard (/dashboard).
+  const { data: workspace, isLoading } = useWorkspace(workspaceId)
+  const boards: Board[] = workspace?.boards ?? []
+  const title = workspace?.title ?? "Loading…"
+  const queryKey = workspaceKeys.detail(workspaceId!)
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
   function boardHref(boardId: string) {
-    return isWorkspaceMode
-      ? `/workspaces/${workspaceId}/boards/${boardId}`
-      : `/boards/${boardId}`
+    return `/workspaces/${workspaceId}/boards/${boardId}`
   }
 
   function handleDragStart(event: DragStartEvent) {
@@ -123,14 +117,10 @@ export function BoardList() {
     const reordered = arrayMove([...boards], oldIndex, newIndex)
     const snapshot = qc.getQueryData(queryKey)
 
-    if (isWorkspaceMode) {
-      qc.setQueryData(workspaceKeys.detail(workspaceId!), (old: typeof workspace) => {
-        if (!old) return old
-        return { ...old, boards: reordered }
-      })
-    } else {
-      qc.setQueryData(boardKeys.all, reordered)
-    }
+    qc.setQueryData(queryKey, (old: typeof workspace) => {
+      if (!old) return old
+      return { ...old, boards: reordered }
+    })
 
     moveBoard(
       { id: active.id as string, payload: { destination_index: newIndex } },
@@ -148,11 +138,7 @@ export function BoardList() {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">{title}</h1>
             <p className="text-[15px] text-text-2">
-              {isLoading
-                ? "\u00a0"
-                : isWorkspaceMode
-                  ? `${boards.length} ${boards.length === 1 ? "board" : "boards"}`
-                  : `${boards.length} ${boards.length === 1 ? "board that isn't" : "boards that aren't"} in a workspace`}
+              {isLoading ? "\u00a0" : `${boards.length} ${boards.length === 1 ? "board" : "boards"}`}
             </p>
           </div>
           <button
