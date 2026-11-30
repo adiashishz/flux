@@ -5,13 +5,13 @@ from rest_framework import status
 
 from apps.workspace.models import Board
 from apps.workspace.serializers.board_serializers import BoardSerializer, BoardDetailSerializer, BoardMoveSerializer
-from apps.workspace.selectors.board_selectors import get_board_detail
+from apps.workspace.selectors.board_selectors import get_board_detail, with_progress
 from apps.workspace.services.board_service import BoardService
 
 
 class BoardListView(APIView):
     def get(self, request):
-        boards = Board.objects.filter(workspace__isnull=True)
+        boards = with_progress(Board.objects.filter(workspace__isnull=True))
         serializer = BoardSerializer(boards, many=True)
         return Response(serializer.data)
 

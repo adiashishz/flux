@@ -6,6 +6,7 @@ import {
   FileText,
   Home,
   Kanban,
+  LayoutGrid,
   Monitor,
   Moon,
   MoreHorizontal,
@@ -37,7 +38,8 @@ import { CreateWorkspaceDialog } from "@/features/workspace/components/CreateWor
 import { usePinnedCards } from "@/hooks/queries/useCards"
 import { FluxMark } from "./FluxMark"
 import { MOD_KEY as MOD } from "@/utils/platform"
-import type { PinnedCard, Workspace, WorkspaceDetail } from "@/types"
+import { useOpenCard } from "@/hooks/useOpenCard"
+import type { Workspace, WorkspaceDetail } from "@/types"
 
 const PINNED_LIMIT = 8
 
@@ -78,8 +80,7 @@ export function Sidebar() {
 
   const { data: workspaces } = useWorkspaces()
   const { data: pinned } = usePinnedCards()
-  const setSelectedCard = useUIStore((s) => s.setSelectedCard)
-  const openEditor = useUIStore((s) => s.openEditor)
+  const openCard = useOpenCard()
   const selectedCardId = useUIStore((s) => (s.editorPanelOpen ? s.selectedCardId : null))
   const { mutate: updateWorkspace } = useUpdateWorkspace()
   const { mutate: deleteWorkspace } = useDeleteWorkspace()
@@ -103,12 +104,6 @@ export function Sidebar() {
   const detailsById = new Map<string, WorkspaceDetail | undefined>(
     expanded.map((id, i) => [id, detailQueries[i]?.data])
   )
-
-  function openPinned(card: PinnedCard) {
-    navigate(card.workspace_id ? `/workspaces/${card.workspace_id}/boards/${card.board_id}` : `/boards/${card.board_id}`)
-    setSelectedCard(card.id)
-    openEditor()
-  }
 
   function toggleExpanded(id: string) {
     setExpanded((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
@@ -187,8 +182,9 @@ export function Sidebar() {
             active={aiPanelOpen}
             onClick={() => setAiPanelOpen(!aiPanelOpen)}
           />
+          <NavItem icon={<Home size={16} />} label="Home" active={pathname === "/"} onClick={() => navigate("/")} />
           <NavItem
-            icon={<Home size={16} />}
+            icon={<LayoutGrid size={16} />}
             label="My Boards"
             active={pathname === "/boards" || pathname.startsWith("/boards/")}
             onClick={() => navigate("/boards")}
@@ -201,7 +197,7 @@ export function Sidebar() {
               {pinned.slice(0, PINNED_LIMIT).map((card) => (
                 <button
                   key={card.id}
-                  onClick={() => openPinned(card)}
+                  onClick={() => openCard(card)}
                   title={`${card.title} · ${card.board_title}`}
                   aria-current={selectedCardId === card.id ? "true" : undefined}
                   className={cn(

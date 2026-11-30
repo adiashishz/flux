@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as cardsApi from "@/services/cardsApi"
 import { boardKeys } from "./useBoards"
+import { homeKeys } from "./useHome"
 import type { BoardDetail } from "@/types"
 
 export const cardKeys = {
@@ -25,7 +26,10 @@ export function useCreateCard(boardId: string) {
   return useMutation({
     mutationFn: ({ columnId, title }: { columnId: string; title: string }) =>
       cardsApi.createCard(columnId, title),
-    onSuccess: () => qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
+      qc.invalidateQueries({ queryKey: homeKeys.all })
+    },
   })
 }
 
@@ -36,6 +40,7 @@ export function useUpdateCard(boardId?: string) {
       cardsApi.updateCard(id, data),
     onSuccess: (updatedCard, { id, data }) => {
       qc.setQueryData(cardKeys.detail(id), updatedCard)
+      qc.invalidateQueries({ queryKey: homeKeys.all })
       // The sidebar's Pinned list shows titles and due dates too.
       if ("pinned" in data || "title" in data || "due_date" in data) {
         qc.invalidateQueries({ queryKey: cardKeys.pinned })
@@ -65,6 +70,7 @@ export function useDeleteCard(boardId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
       qc.invalidateQueries({ queryKey: cardKeys.pinned })
+      qc.invalidateQueries({ queryKey: homeKeys.all })
     },
   })
 }
@@ -78,6 +84,7 @@ export function useMoveCard(boardId: string) {
       qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
       // The open note shows the card's column, so refresh it too.
       qc.invalidateQueries({ queryKey: cardKeys.detail(id) })
+      qc.invalidateQueries({ queryKey: homeKeys.all })
     },
   })
 }

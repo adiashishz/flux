@@ -13,16 +13,16 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core"
-import { SortableContext, useSortable, arrayMove, rectSortingStrategy } from "@dnd-kit/sortable"
+import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
 import { CreateBoardDialog } from "./components/CreateBoardDialog"
 import { EditBoardDialog } from "./components/EditBoardDialog"
+import { BoardRow } from "./components/BoardRow"
 import { cn } from "@/utils/cn"
 import { useBoards, useDeleteBoard, useMoveBoard, boardKeys } from "@/hooks/queries/useBoards"
 import { useWorkspace } from "@/hooks/queries/useWorkspaces"
 import { workspaceKeys } from "@/hooks/queries/useWorkspaces"
-import relativeTime from "@/utils/relativeTime"
 import type { Board } from "@/types"
 import {
   DropdownMenu,
@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-interface SortableBoardCardProps {
+interface SortableBoardRowProps {
   board: Board
   href: string
   onEdit: (board: Board) => void
@@ -39,36 +39,26 @@ interface SortableBoardCardProps {
   isDraggingOverlay?: boolean
 }
 
-function SortableBoardCard({ board, href, onEdit, onDelete, isDraggingOverlay }: SortableBoardCardProps) {
+function SortableBoardRow({ board, href, onEdit, onDelete, isDraggingOverlay }: SortableBoardRowProps) {
   const navigate = useNavigate()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: board.id })
   const style = { transform: CSS.Transform.toString(transform), transition }
 
   return (
-    <div
+    <BoardRow
       ref={setNodeRef}
       style={style}
       {...attributes}
       {...listeners}
-      onClick={() => navigate(href)}
-      onKeyDown={(e) => { if (e.key === "Enter") navigate(href) }}
-      aria-label={board.title}
-      className={cn(
-        "relative flex h-40 cursor-pointer flex-col items-start rounded-[14px] border border-border bg-surface p-4 shadow-[0_1px_2px_rgba(28,28,26,0.04)] outline-none transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring",
-        (isDragging || isDraggingOverlay) && "opacity-40"
-      )}
-    >
-      <BoardCardBody board={board} />
-
-      <div
-        className="absolute top-3 right-3"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
+      board={board}
+      onOpen={() => navigate(href)}
+      dimmed={isDragging || isDraggingOverlay}
+      className="border-t border-border-subtle bg-surface first:border-t-0"
+      actions={
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={`${board.title} options`}
-            className="grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
+            className="grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-active hover:text-text"
           >
             <MoreHorizontal size={15} />
           </DropdownMenuTrigger>
@@ -81,33 +71,8 @@ function SortableBoardCard({ board, href, onEdit, onDelete, isDraggingOverlay }:
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-    </div>
-  )
-}
-
-function BoardCardBody({ board }: { board: Board }) {
-  return (
-    <>
-      <span aria-hidden="true" className="mb-3 grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
-        <Kanban size={16} />
-      </span>
-      <p className="pr-8 text-sm font-[550] text-text">{board.title}</p>
-      <p className="mt-1 line-clamp-2 flex-1 text-[13px] leading-normal text-text-2">
-        {board.description || <span className="text-text-4">No description</span>}
-      </p>
-      <p className="mt-auto pt-2 text-xs text-text-3">
-        {board.column_count} {board.column_count === 1 ? "column" : "columns"} · Updated {relativeTime(board.updated_at)}
-      </p>
-    </>
-  )
-}
-
-function BoardCardOverlay({ board }: { board: Board }) {
-  return (
-    <div className="relative flex h-40 w-full rotate-1 cursor-grabbing flex-col items-start rounded-[14px] border border-border-strong bg-surface p-4 opacity-95 shadow-xl">
-      <BoardCardBody board={board} />
-    </div>
+      }
+    />
   )
 }
 
@@ -200,9 +165,9 @@ export function BoardList() {
         </header>
 
         {isLoading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+          <div className="overflow-hidden rounded-[14px] border border-border">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="h-40 animate-pulse rounded-[14px] border border-border bg-surface" />
+              <div key={i} className="h-14 animate-pulse border-t border-border-subtle bg-surface first:border-t-0" />
             ))}
           </div>
         ) : boards.length === 0 ? (
@@ -226,10 +191,10 @@ export function BoardList() {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
           >
-            <SortableContext items={boards.map(b => b.id)} strategy={rectSortingStrategy}>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+            <SortableContext items={boards.map(b => b.id)} strategy={verticalListSortingStrategy}>
+              <div className="overflow-hidden rounded-[14px] border border-border">
                 {boards.map((board) => (
-                  <SortableBoardCard
+                  <SortableBoardRow
                     key={board.id}
                     board={board}
                     href={boardHref(board.id)}
@@ -242,7 +207,13 @@ export function BoardList() {
             </SortableContext>
 
             <DragOverlay dropAnimation={null}>
-              {activeBoard && <BoardCardOverlay board={activeBoard} />}
+              {activeBoard && (
+                <BoardRow
+                  board={activeBoard}
+                  onOpen={() => {}}
+                  className="cursor-grabbing rounded-[10px] border border-border-strong bg-surface shadow-xl"
+                />
+              )}
             </DragOverlay>
           </DndContext>
         )}

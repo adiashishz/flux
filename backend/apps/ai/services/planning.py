@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from apps.ai.models import AssistantRun
 from apps.ai.services.llm import LLMError, structured_completion
+from apps.workspace.constants import DONE_COLUMN_TITLES
 from apps.workspace.models import Board, Column
 from apps.workspace.services.card_service import CardService
 from apps.workspace.services.column_service import ColumnService
@@ -22,7 +23,6 @@ from apps.workspace.services.column_service import ColumnService
 logger = logging.getLogger(__name__)
 
 PLAN_COLUMN_TITLE = "This Week"
-DONE_COLUMN_TITLES = {"done", "completed", "complete", "shipped", "archive", "archived"}
 MAX_ITEMS = 15
 DESCRIPTION_CHARS = 120
 Day = Literal["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]

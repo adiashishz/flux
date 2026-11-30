@@ -2,9 +2,11 @@ from django.urls import path
 from .workspaces import WorkspaceListView, WorkspaceDetailView, WorkspaceBoardCreateView
 from .boards import BoardListView, BoardDetailView, BoardNestedDetailView, BoardMoveView
 from .columns import BoardColumnCreateView, ColumnDetailView, ColumnMoveView
+from .home import HomeView
 from .cards import ColumnCardCreateView, CardDetailView, CardMoveView, PinnedCardListView, SearchView
 
 urlpatterns = [
+    path("home/", HomeView.as_view(), name="home"),
     path("workspaces/", WorkspaceListView.as_view(), name="workspace-list"),
     path("workspaces/<uuid:pk>/", WorkspaceDetailView.as_view(), name="workspace-detail"),
     path("workspaces/<uuid:pk>/boards/", WorkspaceBoardCreateView.as_view(), name="workspace-board-create"),

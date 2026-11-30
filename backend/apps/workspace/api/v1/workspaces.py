@@ -1,3 +1,4 @@
+from django.db.models import Prefetch
 from django.http import Http404
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -6,6 +7,7 @@ from rest_framework import status
 from apps.workspace.models import Workspace, Board
 from apps.workspace.serializers.workspace_serializers import WorkspaceSerializer, WorkspaceDetailSerializer
 from apps.workspace.serializers.board_serializers import BoardSerializer
+from apps.workspace.selectors.board_selectors import with_progress
 
 
 class WorkspaceListView(APIView):
@@ -24,7 +26,9 @@ class WorkspaceListView(APIView):
 class WorkspaceDetailView(APIView):
     def _get_workspace(self, pk):
         try:
-            return Workspace.objects.prefetch_related("boards").get(id=pk)
+            return Workspace.objects.prefetch_related(
+                Prefetch("boards", queryset=with_progress(Board.objects.all()))
+            ).get(id=pk)
         except Workspace.DoesNotExist:
             raise Http404
 
