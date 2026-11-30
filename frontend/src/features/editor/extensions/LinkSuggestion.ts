@@ -12,6 +12,8 @@ export interface LinkProvider {
   columnTitle: string
   search: (query: string) => Promise<Omit<SearchResult, "score">[]>
   createCard: (title: string) => Promise<{ id: string; title: string }>
+  /** The / menu's "Due date" item opens the note's due date picker. */
+  openDueDate: () => void
 }
 
 export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvider | null } }>({

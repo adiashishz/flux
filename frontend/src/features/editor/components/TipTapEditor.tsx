@@ -1,11 +1,11 @@
 import { useEditor, EditorContent, Extension, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import Underline from "@tiptap/extension-underline"
 import TaskList from "@tiptap/extension-task-list"
 import TaskItem from "@tiptap/extension-task-item"
 import { Markdown } from "@tiptap/markdown"
 import { NoteLink } from "../extensions/NoteLink"
 import { LinkSuggestion, type LinkProvider } from "../extensions/LinkSuggestion"
+import { SlashCommands } from "../extensions/SlashCommands"
 
 const ListShortcuts = Extension.create({
   name: "listShortcuts",
@@ -75,14 +75,15 @@ const TOOLBAR = [
 export function TipTapEditor({ value, onChange, onLoad, linkProvider }: TipTapEditorProps) {
   const editor = useEditor({
     extensions: [
+      // StarterKit v3 already includes Underline (adding it again logged a duplicate-extension warning).
       StarterKit,
-      Underline,
       TaskList,
       TaskItem.configure({ nested: true }),
       Markdown,
       ListShortcuts,
       NoteLink,
       LinkSuggestion.configure({ provider: linkProvider ?? { current: null } }),
+      SlashCommands.configure({ provider: linkProvider ?? { current: null } }),
     ],
     content: '',
     onCreate({ editor }) {

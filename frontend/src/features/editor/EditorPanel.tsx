@@ -65,6 +65,7 @@ export function EditorPanel() {
   const boardId = useCurrentBoardId() ?? ""
   const focus = mode === "focus"
   const [linkedIds, setLinkedIds] = useState<string[]>([])
+  const [dueOpen, setDueOpen] = useState(false)
 
   const { data: card } = useCard(selectedCardId)
   const { data: board } = useBoard(boardId)
@@ -89,6 +90,7 @@ export function EditorPanel() {
         columnTitle: card.column_title,
         search: cardsApi.searchTitles,
         createCard: (title) => createCardAsync({ columnId: card.column_id, title }),
+        openDueDate: () => setDueOpen(true),
       }
     : null
 
@@ -318,6 +320,8 @@ export function EditorPanel() {
               card={card}
               checklist={checklist}
               onDueDateChange={handleDueDate}
+              dueOpen={dueOpen}
+              onDueOpenChange={setDueOpen}
               tagPicker={
                 <TagPicker
                   allTags={allTags}
@@ -485,11 +489,15 @@ function Properties({
   card,
   checklist,
   onDueDateChange,
+  dueOpen,
+  onDueOpenChange,
   tagPicker,
 }: {
   card: CardDetail
   checklist: ChecklistStats
   onDueDateChange: (value: string | null) => void
+  dueOpen: boolean
+  onDueOpenChange: (open: boolean) => void
   tagPicker: React.ReactNode
 }) {
   const pct = checklist.total ? Math.round((100 * checklist.done) / checklist.total) : 0
@@ -506,7 +514,7 @@ function Properties({
         Due
       </dt>
       <dd className="flex h-7 items-center">
-        <DueDatePicker value={card.due_date} onChange={onDueDateChange} />
+        <DueDatePicker value={card.due_date} onChange={onDueDateChange} open={dueOpen} onOpenChange={onDueOpenChange} />
       </dd>
       {checklist.total > 0 && (
         <>
