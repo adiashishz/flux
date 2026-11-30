@@ -1,4 +1,4 @@
-import { useEditor, EditorContent, Extension } from "@tiptap/react"
+import { useEditor, EditorContent, Extension, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import Underline from "@tiptap/extension-underline"
 import TaskList from "@tiptap/extension-task-list"
@@ -54,6 +54,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 interface TipTapEditorProps {
   value: string
   onChange: (json: string, plainText: string) => void
+  /** Called once after the stored value is loaded, with the same shape as onChange. */
+  onLoad?: (json: string, plainText: string) => void
 }
 
 const TOOLBAR = [
@@ -66,7 +68,7 @@ const TOOLBAR = [
   { icon: CheckSquare, label: "Checklist (Ctrl+Shift+9)", action: (e: any) => e.chain().focus().toggleTaskList().run(), isActive: (e: any) => e.isActive("taskList") },
 ]
 
-export function TipTapEditor({ value, onChange }: TipTapEditorProps) {
+export function TipTapEditor({ value, onChange, onLoad }: TipTapEditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -78,27 +80,15 @@ export function TipTapEditor({ value, onChange }: TipTapEditorProps) {
     ],
     content: '',
     onCreate({ editor }) {
-      if (!value) return
-      try {
-        const parsed = JSON.parse(value)
-        if (parsed?.type === 'doc') {
-          editor.commands.setContent(parsed)
-          return
-        }
-      } catch { /* not JSON */ }
-      try {
-        const parsed = (editor.storage as any).markdown.manager.parse(value)
-        editor.commands.setContent(parsed)
-      } catch {
-        editor.commands.setContent(value)
-      }
+      loadValue(editor, value)
+      onLoad?.(JSON.stringify(editor.getJSON()), editor.getText())
     },
     onUpdate({ editor }) {
       onChange(JSON.stringify(editor.getJSON()), editor.getText())
     },
     editorProps: {
       attributes: {
-        class: "outline-none min-h-[200px] text-sm text-[#0F172A] leading-relaxed tiptap-content",
+        class: "outline-none min-h-[240px] tiptap-content",
       },
     },
   })
@@ -106,26 +96,49 @@ export function TipTapEditor({ value, onChange }: TipTapEditorProps) {
   if (!editor) return null
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-1 py-1 border-b border-[#E2E8F0]">
+    <div className="flex flex-col gap-4">
+      <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 border-b border-border-subtle pb-2">
         {TOOLBAR.map(({ icon: Icon, label, action, isActive }) => (
           <Tooltip key={label}>
-            <TooltipTrigger>
-              <button
-                onMouseDown={(e) => { e.preventDefault(); action(editor) }}
-                className={cn(
-                  "p-1.5 rounded text-[#94A3B8] hover:bg-slate-100 hover:text-[#475569] transition-colors",
-                  isActive(editor) && "bg-slate-100 text-[#475569]"
-                )}
-              >
-                <Icon size={14} />
-              </button>
+            <TooltipTrigger
+              render={
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={isActive(editor)}
+                  onMouseDown={(e) => { e.preventDefault(); action(editor) }}
+                  className={cn(
+                    "grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text",
+                    isActive(editor) && "bg-hover text-text"
+                  )}
+                />
+              }
+            >
+              <Icon size={14} />
             </TooltipTrigger>
-            <TooltipContent side="bottom" className="bg-[#1E293B] text-white text-xs px-2 py-1 rounded shadow-md">{label}</TooltipContent>
+            <TooltipContent side="bottom">{label}</TooltipContent>
           </Tooltip>
         ))}
       </div>
       <EditorContent editor={editor} />
     </div>
   )
+}
+
+/** Loads the stored value: TipTap JSON (current format), else legacy markdown, else plain text. */
+function loadValue(editor: Editor, value: string) {
+  if (!value) return
+  try {
+    const parsed = JSON.parse(value)
+    if (parsed?.type === "doc") {
+      editor.commands.setContent(parsed)
+      return
+    }
+  } catch { /* not JSON */ }
+  try {
+    const parsed = (editor.storage as any).markdown.manager.parse(value)
+    editor.commands.setContent(parsed)
+  } catch {
+    editor.commands.setContent(value)
+  }
 }

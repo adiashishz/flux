@@ -62,6 +62,10 @@ export function useMoveCard(boardId: string) {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: { source_column_id: string; destination_column_id: string; destination_index: number } }) =>
       cardsApi.moveCard(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) }),
+    onSuccess: (_, { id }) => {
+      qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
+      // The open note shows the card's column, so refresh it too.
+      qc.invalidateQueries({ queryKey: cardKeys.detail(id) })
+    },
   })
 }

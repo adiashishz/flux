@@ -62,59 +62,65 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
     if (e.key === "Escape") { setTitleValue(column.title); setEditing(false) }
   }
 
+  function addCard() {
+    createCard({ columnId: column.id, title: "New card" })
+  }
+
   return (
-    <div
+    <section
       ref={setColumnRef}
       style={colStyle}
-      className={cn("w-80 flex flex-col shrink-0 max-h-full", isColumnDragging && "opacity-40")}
+      aria-label={column.title}
+      className={cn("flex max-h-full w-72 shrink-0 flex-col gap-2", isColumnDragging && "opacity-40")}
     >
       {/* Header — drag handle for column */}
       <div
-        className="flex items-center justify-between mb-3 cursor-grab active:cursor-grabbing"
+        className="flex h-8 cursor-grab items-center gap-2 px-1.5 active:cursor-grabbing"
         {...attributes}
         {...listeners}
       >
-        <div className="flex items-center gap-2 flex-1 min-w-0">
-          {editing ? (
-            <input
-              ref={inputRef}
-              value={titleValue}
-              onChange={(e) => setTitleValue(e.target.value)}
-              onBlur={commitTitle}
-              onKeyDown={handleKeyDown}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="font-semibold text-[#0F172A] text-sm bg-transparent outline-none w-full p-0"
-            />
-          ) : (
-            <h3
-              className="font-semibold text-[#0F172A] text-sm truncate"
-              onClick={() => setEditing(true)}
-              title="Click to rename"
-            >
-              {column.title}
-            </h3>
-          )}
-          {!editing && (
-            <span className="bg-slate-100 text-[#475569] text-xs rounded-full px-2 py-0.5 font-medium shrink-0">
-              {column.cards.length}
-            </span>
-          )}
-        </div>
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-text-4" />
+        {editing ? (
+          <input
+            ref={inputRef}
+            value={titleValue}
+            aria-label="Column name"
+            onChange={(e) => setTitleValue(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={handleKeyDown}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="w-full min-w-0 rounded bg-surface px-1 text-[13.5px] font-semibold text-text outline-none ring-1 ring-brand"
+          />
+        ) : (
+          <h2
+            className="truncate text-[13.5px] font-semibold text-text"
+            onClick={() => setEditing(true)}
+            title="Click to rename"
+          >
+            {column.title}
+          </h2>
+        )}
+        {!editing && <span className="text-[12.5px] text-text-3">{column.cards.length}</span>}
+        <div className="flex-1" />
+        <button
+          aria-label={`Add card to ${column.title}`}
+          onClick={addCard}
+          onPointerDown={(e) => e.stopPropagation()}
+          className="grid size-6.5 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
+        >
+          <Plus size={14} />
+        </button>
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="p-1 rounded-md text-[#94A3B8] hover:bg-slate-100 hover:text-[#475569] transition-colors ml-1 shrink-0"
+            aria-label={`${column.title} options`}
+            className="grid size-6.5 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <MoreHorizontal size={16} />
+            <MoreHorizontal size={14} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem onClick={() => setEditing(true)}>
-              Rename
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className="text-red-600"
-              onClick={() => deleteColumn(column.id)}
-            >
+            <DropdownMenuItem onClick={() => setEditing(true)}>Rename</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => deleteColumn(column.id)}>
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -122,19 +128,19 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
       </div>
 
       {/* Cards — droppable area */}
-      <div ref={setDropRef} className="flex-1 overflow-y-auto">
+      <div ref={setDropRef} className="min-h-2 flex-1 overflow-y-auto">
         <SortableContext items={column.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
           <CardList cards={column.cards} activeCardId={activeCardId} />
         </SortableContext>
       </div>
 
       <button
-        onClick={() => createCard({ columnId: column.id, title: "New card" })}
-        className="flex items-center justify-center gap-2 mt-3 h-10 w-full rounded-xl border-2 border-dashed border-[#E2E8F0] text-[#94A3B8] text-sm hover:border-[#0D9488] hover:text-[#0D9488] transition-colors"
+        onClick={addCard}
+        className="flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[13px] text-text-3 transition-colors hover:bg-hover hover:text-text"
       >
-        <Plus size={15} />
-        Add card
+        <Plus size={14} />
+        New card
       </button>
-    </div>
+    </section>
   )
 }

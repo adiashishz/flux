@@ -7,9 +7,9 @@ export function AddColumnButton({ boardId }: { boardId: string }) {
   return (
     <button
       onClick={() => createColumn("New column")}
-      className="w-80 shrink-0 flex items-center justify-center gap-2 h-12 rounded-xl border-2 border-dashed border-[#E2E8F0] text-[#94A3B8] text-sm hover:border-[#0D9488] hover:text-[#0D9488] transition-colors"
+      className="flex h-10 w-60 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-dashed border-border-strong text-[13px] text-text-3 transition-colors hover:border-text-3 hover:text-text"
     >
-      <Plus size={16} />
+      <Plus size={14} />
       Add column
     </button>
   )

@@ -11,7 +11,7 @@ export const MarkdownEditor = forwardRef<HTMLTextAreaElement, MarkdownEditorProp
       ref={ref}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full h-full resize-none outline-none text-sm text-[#0F172A] leading-relaxed"
+      className="w-full h-full resize-none outline-none text-sm text-text leading-relaxed"
       placeholder="Start writing…"
     />
   )

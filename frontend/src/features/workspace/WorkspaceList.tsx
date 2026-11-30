@@ -1,65 +1,76 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Plus, FolderOpen, SlidersHorizontal } from "lucide-react"
+import { Plus, FolderOpen } from "lucide-react"
 import { CreateWorkspaceDialog } from "./components/CreateWorkspaceDialog"
 import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
+import { useUIStore } from "@/store/ui"
+import { cn } from "@/utils/cn"
 import relativeTime from "@/utils/relativeTime"
 import { usePageTitle } from "@/hooks/usePageTitle"
 
 export function WorkspaceList() {
   const navigate = useNavigate()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const { data: workspaces, isLoading } = useWorkspaces()
   usePageTitle("Workspaces")
 
   return (
-    <div className="flex flex-col h-full bg-[#E2E8F0]">
-      <div className="flex-1 overflow-y-auto p-8">
-        <h1 className="text-xl font-bold text-[#0F172A] mb-5">Workspaces</h1>
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-semibold text-[#0F172A]">All Workspaces</h2>
-          <div className="flex items-center gap-2">
-            <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#CBD5E1] bg-white text-sm text-slate-600 hover:bg-slate-50 transition-colors">
-              <SlidersHorizontal size={14} />
-              Filters
-            </button>
+    <div className="flex h-full flex-col bg-bg">
+      <div className="flex-1 overflow-y-auto">
+        <div className={cn("mx-auto w-full max-w-[1120px] pt-14 pb-16", sidebarOpen ? "px-10" : "px-16")}>
+          <header className="mb-7 flex flex-wrap items-end gap-4">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">Workspaces</h1>
+              <p className="text-[15px] text-text-2">Group related boards together.</p>
+            </div>
             <button
               onClick={() => setDialogOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0D9488] text-white text-sm font-medium hover:bg-[#0F766E] transition-colors"
+              className="flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-opacity hover:opacity-90"
             >
-              <Plus size={14} />
-              New Workspace
+              <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+              New workspace
             </button>
-          </div>
-        </div>
+          </header>
 
-        {isLoading ? (
-          <div className="grid grid-cols-3 gap-4">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-28 bg-white rounded-xl border border-[#E2E8F0] animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-4">
-            {(workspaces ?? []).map((ws) => (
+          {isLoading ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-32 animate-pulse rounded-[14px] border border-border bg-surface" />
+              ))}
+            </div>
+          ) : workspaces?.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-[14px] border border-dashed border-border-strong px-6 py-14 text-center">
+              <p className="text-[15px] font-medium text-text">No workspaces yet</p>
               <button
-                key={ws.id}
-                onClick={() => navigate(`/workspaces/${ws.id}`)}
-                className="flex flex-col items-start gap-3 p-5 bg-white rounded-xl border border-[#E2E8F0] shadow-sm hover:shadow-md hover:border-[#0D9488]/30 transition-all text-left"
+                onClick={() => setDialogOpen(true)}
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-text hover:bg-hover"
               >
-                <div className="w-10 h-10 rounded-lg bg-teal-50 flex items-center justify-center">
-                  <FolderOpen size={20} className="text-[#0D9488]" />
-                </div>
-                <div>
-                  <p className="font-semibold text-[#0F172A] text-sm mb-1">{ws.title}</p>
-                  <p className="text-xs text-[#94A3B8]">
-                    {ws.board_count} boards · Updated {relativeTime(ws.updated_at)}
-                  </p>
-                </div>
+                <Plus size={14} aria-hidden="true" /> Create a workspace
               </button>
-            ))}
-          </div>
-        )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+              {(workspaces ?? []).map((ws) => (
+                <button
+                  key={ws.id}
+                  onClick={() => navigate(`/workspaces/${ws.id}`)}
+                  className="flex h-32 flex-col items-start gap-3 rounded-[14px] border border-border bg-surface p-4 text-left shadow-[0_1px_2px_rgba(28,28,26,0.04)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md"
+                >
+                  <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
+                    <FolderOpen size={16} />
+                  </span>
+                  <div className="mt-auto">
+                    <p className="mb-0.5 text-sm font-[550] text-text">{ws.title}</p>
+                    <p className="text-xs text-text-3">
+                      {ws.board_count} {ws.board_count === 1 ? "board" : "boards"} · Updated {relativeTime(ws.updated_at)}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <CreateWorkspaceDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />

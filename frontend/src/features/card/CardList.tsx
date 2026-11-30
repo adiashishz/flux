@@ -1,10 +1,8 @@
 import { Card } from "./components/Card"
 import type { Card as CardType } from "@/types"
 
-type MockCard = CardType & { tags?: string[]; avatar?: string; date?: string }
-
 interface CardListProps {
-  cards: MockCard[]
+  cards: CardType[]
   activeCardId?: string
 }
 

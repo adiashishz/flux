@@ -20,7 +20,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
 8. **Top-down data flow** — only `WorkspaceList`, `BoardList`, `BoardView`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
-9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `isDragging`. All data comes from the API.
+9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API.
 10. **3-layer API pattern** — `services/api.ts` → `services/*Api.ts` → `hooks/queries/use*.ts`. No business logic in hooks or services.
 
 ---
@@ -99,6 +99,8 @@ API docs: http://localhost:7000/api/docs/
 - **shadcn component imports** use `@/lib/utils` — do not edit these imports
 - **`src/lib/utils.ts`** — re-export shim for shadcn compat only, do not add logic here
 - **Tailwind v4** — no `tailwind.config.js`, all tokens in `src/index.css` `@theme {}` block
+- **Colour tokens only** — use semantic classes (`bg-bg`, `bg-surface`, `bg-sidebar`, `bg-canvas`, `border-border`, `bg-hover`, `text-text` / `text-text-2` / `text-text-3`, `bg-brand` / `text-brand-ink` / `bg-brand-soft`, `bg-ink` + `text-on-ink` for primary buttons). Never hard-code hex or `slate-*` / `teal-*`. Dark values live under `:root[data-theme="dark"]`; the `dark:` variant keys off `data-theme` (set by `useApplyTheme` and a pre-paint script in `index.html`). shadcn's `accent` token means hover background — the brand colour is `brand`.
+- **Note panel** — `EditorPanel` floats over the board in `peek` mode (no scrim, board stays draggable) and fills the window in `focus` mode. Esc: focus → peek → closed; `⌘/Ctrl+Shift+F` toggles focus.
 - **Vite proxy** — `/api` → `http://localhost:7000` (set in `vite.config.ts`)
 - **EditorPanel auto-save** — debounced 800ms, sends `content_preview` (first 200 plain-text chars) with every save
 - **Editor content format** — stored as **TipTap JSON** (`editor.getJSON()` serialised to string) in the `content_markdown` DB field. The field name is legacy; the value is always JSON now. Loading: tries `JSON.parse` first (new format), falls back to `@tiptap/markdown` `manager.parse()` for older markdown content. `content_preview` is extracted via `editor.getText()` (plain text, no markup). Do **not** switch back to markdown storage — JSON preserves all structure (empty list items, blank paragraphs) that markdown cannot round-trip.

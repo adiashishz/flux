@@ -58,14 +58,14 @@ export function EditBoardDialog({ board, onClose }: EditBoardDialogProps) {
         <DialogFooter>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-md text-sm text-[#475569] hover:bg-slate-100 transition-colors"
+            className="h-8 rounded-lg px-3 text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
             disabled={isPending || !title.trim()}
-            className="px-4 py-2 rounded-md text-sm bg-[#0D9488] text-white font-medium hover:bg-[#0F766E] disabled:opacity-50 transition-colors"
+            className="h-8 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {isPending ? "Saving…" : "Save"}
           </button>
