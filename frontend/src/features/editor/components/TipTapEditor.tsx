@@ -1,9 +1,11 @@
 import { useEditor, EditorContent, Extension, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
-import Underline from "@tiptap/extension-underline"
 import TaskList from "@tiptap/extension-task-list"
 import TaskItem from "@tiptap/extension-task-item"
 import { Markdown } from "@tiptap/markdown"
+import { NoteLink } from "../extensions/NoteLink"
+import { LinkSuggestion, type LinkProvider } from "../extensions/LinkSuggestion"
+import { SlashCommands } from "../extensions/SlashCommands"
 
 const ListShortcuts = Extension.create({
   name: "listShortcuts",
@@ -52,6 +54,8 @@ import { cn } from "@/lib/utils"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 
 interface TipTapEditorProps {
+  /** Search / create callbacks for [[ links, owned by EditorPanel. */
+  linkProvider?: { current: LinkProvider | null }
   value: string
   onChange: (json: string, plainText: string) => void
   /** Called once after the stored value is loaded, with the same shape as onChange. */
@@ -68,15 +72,18 @@ const TOOLBAR = [
   { icon: CheckSquare, label: "Checklist (Ctrl+Shift+9)", action: (e: any) => e.chain().focus().toggleTaskList().run(), isActive: (e: any) => e.isActive("taskList") },
 ]
 
-export function TipTapEditor({ value, onChange, onLoad }: TipTapEditorProps) {
+export function TipTapEditor({ value, onChange, onLoad, linkProvider }: TipTapEditorProps) {
   const editor = useEditor({
     extensions: [
+      // StarterKit v3 already includes Underline (adding it again logged a duplicate-extension warning).
       StarterKit,
-      Underline,
       TaskList,
       TaskItem.configure({ nested: true }),
       Markdown,
       ListShortcuts,
+      NoteLink,
+      LinkSuggestion.configure({ provider: linkProvider ?? { current: null } }),
+      SlashCommands.configure({ provider: linkProvider ?? { current: null } }),
     ],
     content: '',
     onCreate({ editor }) {

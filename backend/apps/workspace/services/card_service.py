@@ -1,14 +1,16 @@
+import uuid
+
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.workspace.models import Card, Column
-from apps.workspace.services.note_content import checklist_counts, preview_text
+from apps.workspace.models import Card, CardLink, Column, Tag
+from apps.workspace.services.note_content import checklist_counts, linked_card_ids, preview_text
 
 
 class CardService:
     POSITION_STEP = 1000
     REBALANCE_THRESHOLD = 10
-    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned")
+    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned", "tag_ids")
 
     @staticmethod
     @transaction.atomic
@@ -36,6 +38,13 @@ class CardService:
             raise ValidationError({field: "This field cannot be updated." for field in unknown})
 
         update_fields = []
+        if "tag_ids" in fields:
+            tag_ids = [str(t.id) if hasattr(t, "id") else str(t) for t in fields.pop("tag_ids")]
+            tags = list(Tag.objects.filter(id__in=tag_ids))
+            if len(tags) != len(set(tag_ids)):
+                raise ValidationError({"tag_ids": "One or more tags don't exist."})
+            card.tags.set(tags)
+
         if "pinned" in fields:
             pinned = bool(fields.pop("pinned"))
             if pinned and card.pinned_at is None:
@@ -55,7 +64,24 @@ class CardService:
             update_fields += ["content_preview", "checklist_done", "checklist_total"]
 
         card.save(update_fields=[*update_fields, "updated_at"])
+        if "content_markdown" in fields:
+            CardService._sync_links(card)
         return card
+
+    @staticmethod
+    def _sync_links(card):
+        """Make CardLink rows match the [[links]] in the note (unknown ids and self-links are ignored)."""
+        wanted = set()
+        for card_id in linked_card_ids(card.content_markdown):
+            try:
+                wanted.add(uuid.UUID(card_id))
+            except ValueError:
+                continue
+        wanted.discard(card.id)
+        wanted = set(Card.objects.filter(id__in=wanted).values_list("id", flat=True))
+        current = set(CardLink.objects.filter(source=card).values_list("target_id", flat=True))
+        CardLink.objects.filter(source=card, target_id__in=current - wanted).delete()
+        CardLink.objects.bulk_create([CardLink(source=card, target_id=t) for t in wanted - current])
 
     @staticmethod
     @transaction.atomic

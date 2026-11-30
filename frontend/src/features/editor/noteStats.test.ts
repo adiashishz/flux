@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checklistStats, parseNoteJSON, readingMinutes, wordCount } from "./noteStats"
+import { checklistStats, linkedCardIds, parseNoteJSON, readingMinutes, wordCount } from "./noteStats"
 
 const task = (checked: boolean, nested: object[] = []) => ({
   type: "taskItem",
@@ -48,5 +48,14 @@ describe("wordCount and readingMinutes", () => {
     expect(readingMinutes(0)).toBe(1)
     expect(readingMinutes(486)).toBe(2)
     expect(readingMinutes(1000)).toBe(4)
+  })
+})
+
+describe("linkedCardIds", () => {
+  it("collects link targets in order without duplicates", () => {
+    const link = (id: string) => ({ type: "noteLink", attrs: { cardId: id, label: "x" } })
+    const doc = { type: "doc", content: [{ type: "paragraph", content: [link("b"), link("a"), link("b")] }] }
+    expect(linkedCardIds(doc)).toEqual(["b", "a"])
+    expect(linkedCardIds(null)).toEqual([])
   })
 })

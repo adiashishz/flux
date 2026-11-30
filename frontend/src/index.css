@@ -44,6 +44,14 @@
   --color-status-review: #DE8F2E;
   --color-status-done: #1F7A4C;
 
+  /* Tag chips (soft background + ink), from the board mockup. */
+  --color-tag-blue-bg: #EEF2FD;   --color-tag-blue-ink: #3A4FB8;
+  --color-tag-purple-bg: #F3EEFC; --color-tag-purple-ink: #6B46C1;
+  --color-tag-green-bg: #E9F4EE;  --color-tag-green-ink: #2B7A4B;
+  --color-tag-amber-bg: #FBF1E4;  --color-tag-amber-ink: #94570E;
+  --color-tag-red-bg: #FDECEC;    --color-tag-red-ink: #B42318;
+  --color-tag-gray-bg: #F2F2EF;   --color-tag-gray-ink: #5F5E5A;
+
   /* shadcn primitive names, mapped onto the palette. Note: shadcn's "accent" is a
      hover background, not the brand colour — use `brand` for that. */
   --color-background: var(--color-bg);
@@ -108,6 +116,12 @@
   --color-status-progress: #6F86E8;
   --color-status-review: #D48C2C;
   --color-status-done: #278556;
+  --color-tag-blue-bg: #252C45;   --color-tag-blue-ink: #AFC0FA;
+  --color-tag-purple-bg: #2F2645; --color-tag-purple-ink: #C6B0F5;
+  --color-tag-green-bg: #1F3329;  --color-tag-green-ink: #8ED3AB;
+  --color-tag-amber-bg: #3A2D1C;  --color-tag-amber-ink: #EBC28A;
+  --color-tag-red-bg: #3A1F1F;    --color-tag-red-ink: #F2A3A3;
+  --color-tag-gray-bg: #2A2A28;   --color-tag-gray-ink: #C9C8C3;
 }
 
 @layer base {

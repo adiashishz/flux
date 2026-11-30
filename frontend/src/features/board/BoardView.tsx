@@ -24,6 +24,10 @@ import { useCreateCard, useMoveCard } from "@/hooks/queries/useCards"
 import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
+import { filterCardsByTags } from "@/features/tags/tagLogic"
+import { TagFilterMenu } from "./components/TagFilterMenu"
+import { DragDisabledContext } from "./dragContext"
+import type { Tag } from "@/types"
 import type { BoardDetail, Card as CardType, Column as ColumnType } from "@/types"
 
 // Only the board view exists today; the others are shown as coming soon.
@@ -69,9 +73,10 @@ export function BoardView() {
   // Leave room at the end of the board so the last columns can scroll out from under the floating note.
   const notePeekOpen = useUIStore((s) => s.editorPanelOpen && s.editorMode === "peek")
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
-  )
+  const [tagFilter, setTagFilter] = useState<string[]>([])
+  const filtering = tagFilter.length > 0
+  // Dragging is off while filtered: hidden cards would make the drop index wrong.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
 
   usePageTitle(board?.title ?? "")
 
@@ -243,6 +248,10 @@ export function BoardView() {
   const workspace = board.workspace_id ? workspaces?.find(w => w.id === board.workspace_id) : undefined
   const cardCount = board.columns.reduce((n, col) => n + col.cards.length, 0)
   const firstColumn = board.columns[0]
+  // Tags used on this board, for the filter menu.
+  const boardTags = [
+    ...new Map(board.columns.flatMap((col) => col.cards.flatMap((card) => card.tags ?? [])).map((t) => [t.id, t])).values(),
+  ].sort((a: Tag, b: Tag) => a.name.localeCompare(b.name))
 
   return (
     <div className="flex h-full flex-col bg-bg">
@@ -315,6 +324,7 @@ export function BoardView() {
           {board.columns.length} {board.columns.length === 1 ? "column" : "columns"} · {cardCount} {cardCount === 1 ? "card" : "cards"}
         </span>
         <div className="flex-1" />
+        <TagFilterMenu tags={boardTags} selected={tagFilter} onChange={setTagFilter} />
         <button
           onClick={() => firstColumn && createCard({ columnId: firstColumn.id, title: "New card" })}
           disabled={!firstColumn}
@@ -335,15 +345,22 @@ export function BoardView() {
           onDragOver={handleDragOver}
           onDragEnd={handleDragEnd}
         >
+          <DragDisabledContext.Provider value={filtering}>
           <SortableContext items={board.columns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
             <div className="flex flex-1 flex-row items-start gap-4 overflow-x-auto px-10 pt-5 pb-8">
               {board.columns.map((column) => (
-                <Column key={column.id} column={column} boardId={board.id} activeCardId={activeCardId} />
+                <Column
+                  key={column.id}
+                  column={filtering ? { ...column, cards: filterCardsByTags(column.cards, tagFilter) } : column}
+                  boardId={board.id}
+                  activeCardId={activeCardId}
+                />
               ))}
               <AddColumnButton boardId={board.id} />
               {notePeekOpen && <div aria-hidden="true" className="w-[760px] shrink-0" />}
             </div>
           </SortableContext>
+          </DragDisabledContext.Provider>
 
           <DragOverlay dropAnimation={null}>
             {activeItem?.type === "card" && <DragOverlayCard card={activeItem.data} />}

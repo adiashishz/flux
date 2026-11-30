@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useContext } from "react"
 import { MoreHorizontal, Plus } from "lucide-react"
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { CardList } from "@/features/card/CardList"
+import { DragDisabledContext } from "@/features/board/dragContext"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +31,7 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
   const [titleValue, setTitleValue] = useState(column.title)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const dragDisabled = useContext(DragDisabledContext)
   const {
     attributes,
     listeners,
@@ -37,7 +39,7 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
     transform,
     transition,
     isDragging: isColumnDragging,
-  } = useSortable({ id: column.id, data: { type: "column" } })
+  } = useSortable({ id: column.id, data: { type: "column" }, disabled: dragDisabled })
 
   const colStyle = { transform: CSS.Transform.toString(transform), transition }
 

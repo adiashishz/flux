@@ -10,11 +10,19 @@ interface DueDatePickerProps {
   /** "YYYY-MM-DD" or null */
   value: string | null
   onChange: (value: string | null) => void
+  /** Optional control, so the / menu can open the picker. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
 /** The note's Due row: a chip that opens quick picks and a month calendar. */
-export function DueDatePicker({ value, onChange }: DueDatePickerProps) {
-  const [open, setOpen] = useState(false)
+export function DueDatePicker({ value, onChange, open: openProp, onOpenChange }: DueDatePickerProps) {
+  const [openState, setOpenState] = useState(false)
+  const open = openProp ?? openState
+  const setOpen = (next: boolean) => {
+    setOpenState(next)
+    onOpenChange?.(next)
+  }
   const status = value ? dueStatus(value) : null
   const selected = value ? parseISODate(value) ?? undefined : undefined
   const today = new Date()

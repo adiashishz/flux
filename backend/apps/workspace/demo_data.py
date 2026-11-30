@@ -39,6 +39,16 @@ def todo(*items):
     }
 
 
+def link(title):
+    """A [[link]] to another demo card by title; seed_demo swaps in the card id once it exists."""
+    return {"type": "noteLink", "attrs": {"cardId": None, "label": title, "demoTitle": title}}
+
+
+def para(*parts):
+    """A paragraph mixing text and links: para("Quotes come from ", link("Beta feedback synthesis"), ".")"""
+    return {"type": "paragraph", "content": [text(part) if isinstance(part, str) else part for part in parts]}
+
+
 def quote(value):
     return {"type": "blockquote", "content": [p(value)]}
 
@@ -47,16 +57,24 @@ def doc(*blocks):
     return {"type": "doc", "content": list(blocks)}
 
 
-def card(title, description="", note=None, due=None, pinned=False, age=1 * H):
-    return {"title": title, "description": description, "note": note, "due": due, "pinned": pinned, "age": age}
+def card(title, description="", note=None, due=None, pinned=False, age=1 * H, tags=()):
+    return {
+        "title": title, "description": description, "note": note, "due": due, "pinned": pinned, "age": age,
+        "tags": list(tags),
+    }
+
+
+# Tag colours as in the design: Research blue, Launch purple, Copy green, Design amber.
+TAGS = {"Research": "blue", "Launch": "purple", "Copy": "green", "Design": "amber"}
 
 
 # --- Notes ------------------------------------------------------------------------------------------
 
 LAUNCH_ANNOUNCEMENT = doc(
     h("The angle"),
-    p("Lead with the problem people already feel: notes in one app, tasks in another, and nothing that "
-      "connects the two. Flux keeps the thinking next to the work. Quotes come from the beta feedback synthesis."),
+    para("Lead with the problem people already feel: notes in one app, tasks in another, and nothing that "
+         "connects the two. Flux keeps the thinking next to the work. Quotes come from ",
+         link("Beta feedback synthesis"), "."),
     ul(
         "Open on the moment of switching apps mid-thought",
         "Show a card turning into a full note in one click",
@@ -105,6 +123,7 @@ PRESS_KIT = doc(
 
 RELEASE_NOTES = doc(
     h("Flux 2.0"),
+    para("The full story is in ", link("Write launch announcement"), "; keep these notes short."),
     ul(
         "Semantic search: find cards by what they mean",
         "Ask AI: an assistant that can read and change your boards",
@@ -170,6 +189,7 @@ WEEKLY_PLAN = doc(
         "Thu — finish the launch announcement before the newsletter",
         "Fri — pick a landing page direction",
     ),
+    para("Thu: finish ", link("Write launch announcement"), " before the newsletter."),
     h("Next week"),
     ul("Press kit", "Onboarding emails", "Hiring: second-round interviews"),
 )
@@ -211,26 +231,26 @@ WORKSPACES = [
                 "columns": [
                     ("To do", [
                         card("Competitor pricing review", "Compare tiers across the three closest tools.",
-                             COMPETITOR_PRICING, due=-2, age=3 * H),
+                             COMPETITOR_PRICING, due=-2, age=3 * H, tags=['Research']),
                         card("Press kit assets", "Logo lockups, product shots in light and dark, founder headshots.",
-                             PRESS_KIT, due=4, age=1 * D),
-                        card("Onboarding email sequence", "", ONBOARDING_EMAILS, age=2 * D),
+                             PRESS_KIT, due=4, age=1 * D, tags=['Design']),
+                        card("Onboarding email sequence", "", ONBOARDING_EMAILS, age=2 * D, tags=['Copy']),
                         card("Pricing page FAQ", age=4 * D),
                     ]),
                     ("In progress", [
                         card("Write launch announcement", "Blog post + newsletter, ~600 words",
-                             LAUNCH_ANNOUNCEMENT, due=0, pinned=True, age=12 * M),
-                        card("Beta feedback synthesis", "", BETA_FEEDBACK, due=1, pinned=True, age=1 * H),
+                             LAUNCH_ANNOUNCEMENT, due=0, pinned=True, age=12 * M, tags=['Copy', 'Launch']),
+                        card("Beta feedback synthesis", "", BETA_FEEDBACK, due=1, pinned=True, age=1 * H, tags=['Research']),
                         card("Landing page hero", "Two directions in review — calm product shot vs. animated board.",
-                             due=3, age=5 * H),
+                             due=3, age=5 * H, tags=['Design']),
                     ]),
                     ("Review", [
-                        card("Release notes v2.0", "", RELEASE_NOTES, age=30 * M),
-                        card("Analytics dashboard spec", "", ANALYTICS_SPEC, due=6, age=1 * D),
+                        card("Release notes v2.0", "", RELEASE_NOTES, age=30 * M, tags=['Launch']),
+                        card("Analytics dashboard spec", "", ANALYTICS_SPEC, due=6, age=1 * D, tags=['Research']),
                     ]),
                     ("Done", [
-                        card("Choose launch date", "Tuesday, after the newsletter goes out.", age=3 * D),
-                        card("Record demo video", "", DEMO_VIDEO, age=4 * D),
+                        card("Choose launch date", "Tuesday, after the newsletter goes out.", age=3 * D, tags=['Launch']),
+                        card("Record demo video", "", DEMO_VIDEO, age=4 * D, tags=['Design']),
                         card("Set up waitlist", age=7 * D),
                     ]),
                 ],
@@ -240,14 +260,14 @@ WORKSPACES = [
                 "description": "New logo, colours and type for the v2 launch.",
                 "columns": [
                     ("To do", [
-                        card("Landing page copy", "Rewrite the hero and the three feature blocks.", due=5, age=6 * H),
+                        card("Landing page copy", "Rewrite the hero and the three feature blocks.", due=5, age=6 * H, tags=['Copy']),
                         card("Social preview images", age=2 * D),
                     ]),
                     ("In progress", [
-                        card("Colour palette", "Warm greys, one indigo accent. Check contrast in dark mode.", age=2 * H),
-                        card("Typography pairing", "Inter for UI; test a serif for marketing headlines.", age=1 * D),
+                        card("Colour palette", "Warm greys, one indigo accent. Check contrast in dark mode.", age=2 * H, tags=['Design']),
+                        card("Typography pairing", "Inter for UI; test a serif for marketing headlines.", age=1 * D, tags=['Design']),
                     ]),
-                    ("Review", [card("Colour tokens v2", "Light and dark values for every token.", due=4, age=3 * H)]),
+                    ("Review", [card("Colour tokens v2", "Light and dark values for every token.", due=4, age=3 * H, tags=['Design'])]),
                     ("Done", [
                         card("Logo exploration", "The wave mark won.", age=5 * D),
                         card("Mood board", age=8 * D),
@@ -279,8 +299,8 @@ WORKSPACES = [
                 "title": "User Research",
                 "description": "Interviews, surveys and what we learned.",
                 "columns": [
-                    ("Planned", [card("Round 3 interviews", "Focus on teams, not solo users.", due=10, age=2 * D)]),
-                    ("Done", [card("Interview notes — round 2", "", INTERVIEWS_ROUND_2, age=3 * D)]),
+                    ("Planned", [card("Round 3 interviews", "Focus on teams, not solo users.", due=10, age=2 * D, tags=['Research'])]),
+                    ("Done", [card("Interview notes — round 2", "", INTERVIEWS_ROUND_2, age=3 * D, tags=['Research'])]),
                 ],
             },
             {

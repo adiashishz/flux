@@ -108,7 +108,7 @@ def test_get_board_shows_due_dates_and_pins():
     ok, data = run_tool("get_board", {"board_id": str(card.column.board_id)})
     assert ok
     assert data["columns"][0]["cards"][0] == {
-        "card_id": str(card.id), "title": card.title, "due_date": "2026-12-04", "pinned": True,
+        "card_id": str(card.id), "title": card.title, "due_date": "2026-12-04", "pinned": True, "tags": [],
     }
 
 

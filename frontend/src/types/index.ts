@@ -26,6 +26,14 @@ export interface Board {
   last_activity_at: string | null
 }
 
+export type TagColor = "blue" | "purple" | "green" | "amber" | "red" | "gray"
+
+export interface Tag {
+  id: string
+  name: string
+  color: TagColor
+}
+
 export interface Card {
   id: string
   column_id: string
@@ -39,6 +47,7 @@ export interface Card {
   /** Counted by the server from the note's checklist items on every save. */
   checklist_done: number
   checklist_total: number
+  tags: Tag[]
   created_at: string
   updated_at: string
 }
@@ -209,4 +218,19 @@ export interface DashboardData {
   groups: DashboardGroup[]
   boards: DashboardBoard[]
   due: HomeCard[]
+}
+
+/** A card as a link target: enough to show its title and open it. */
+export interface CardRef {
+  id: string
+  title: string
+  column_title: string
+  board_id: string
+  board_title: string
+  workspace_id: string | null
+}
+
+export interface Backlink extends CardRef {
+  /** The linking block's text, with the link shown as this card's title. */
+  snippet: string
 }

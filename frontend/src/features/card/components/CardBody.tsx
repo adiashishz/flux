@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 import relativeTime from "@/utils/relativeTime"
 import { previewText } from "@/utils/notePreview"
 import { DueChip } from "./DueChip"
+import { TagChip } from "@/features/tags/TagChip"
 import type { Card as CardType } from "@/types"
 
 /** The short description if there is one, else the start of the note. */
@@ -32,6 +33,7 @@ export function CardBody({ card }: { card: CardType }) {
         </div>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        {card.tags?.map((tag) => <TagChip key={tag.id} tag={tag} />)}
         {card.due_date && <DueChip date={card.due_date} />}
         <div className="flex-1" />
         {hasChecklist && (
