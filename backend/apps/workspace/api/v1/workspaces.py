@@ -8,6 +8,8 @@ from apps.workspace.models import Workspace, Board
 from apps.workspace.serializers.workspace_serializers import WorkspaceSerializer, WorkspaceDetailSerializer
 from apps.workspace.serializers.board_serializers import BoardSerializer
 from apps.workspace.selectors.board_selectors import with_progress
+from apps.workspace.services.board_service import BoardService
+from .boards import _create_fields
 
 
 class WorkspaceListView(APIView):
@@ -58,7 +60,5 @@ class WorkspaceBoardCreateView(APIView):
             raise Http404
         serializer = BoardSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        last = Board.objects.filter(workspace=workspace).order_by("position").last()
-        next_position = (last.position + 1000) if last else 1000
-        serializer.save(workspace=workspace, position=next_position)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        board = BoardService.create_board(workspace=workspace, **_create_fields(serializer.validated_data))
+        return Response(BoardSerializer(board).data, status=status.HTTP_201_CREATED)

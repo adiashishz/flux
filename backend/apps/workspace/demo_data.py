@@ -224,6 +224,7 @@ CONFIG_PARSER = doc(
 WORKSPACES = [
     {
         "title": "Studio",
+        "color": "blue",
         "boards": [
             {
                 "title": "Product Launch",
@@ -294,6 +295,7 @@ WORKSPACES = [
     },
     {
         "title": "Research",
+        "color": "green",
         "boards": [
             {
                 "title": "User Research",
@@ -345,6 +347,7 @@ WORKSPACES = [
     },
     {
         "title": "Home & Life",
+        "color": "amber",
         "boards": [
             {
                 "title": "Trip to Lisbon",

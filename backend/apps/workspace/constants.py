@@ -1,6 +1,13 @@
 """Shared workspace rules."""
 import re
 
+# Colour names shared by tags and workspaces. The frontend maps each to light/dark tokens (tag-*-bg / tag-*-ink).
+COLORS = ("blue", "purple", "green", "amber", "red", "gray")
+COLOR_CHOICES = [(c, c) for c in COLORS]
+
+# Columns a board starts with when created with the "simple" template.
+SIMPLE_BOARD_COLUMNS = ("To do", "In progress", "Done")
+
 # A column with one of these titles (any case, surrounding spaces ignored) holds finished cards.
 # Cards anywhere else are "open": they show on Home and are candidates for plan-my-week.
 DONE_COLUMN_TITLES = frozenset({"done", "completed", "complete", "shipped", "finished", "archive", "archived"})

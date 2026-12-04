@@ -51,7 +51,9 @@ class Command(BaseCommand):
             tags = {name: TagService.create_tag(name, color) for name, color in TAGS.items()}
             # Workspaces list newest first, so create them in reverse to keep Studio on top.
             for ws in reversed(WORKSPACES):
-                workspace = Workspace.objects.create(id=demo_id("workspace", ws["title"]), title=ws["title"])
+                workspace = Workspace.objects.create(
+                    id=demo_id("workspace", ws["title"]), title=ws["title"], color=ws["color"]
+                )
                 for position, board in enumerate(ws["boards"], start=1):
                     self.create_board(board, today, ages, tags, workspace=workspace, position=position * 1000)
 
