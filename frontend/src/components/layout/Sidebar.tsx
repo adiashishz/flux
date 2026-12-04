@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
 import {
   ChevronDown,
@@ -9,53 +9,39 @@ import {
   LayoutGrid,
   Monitor,
   Moon,
-  MoreHorizontal,
   PanelLeftClose,
-  Pencil,
   Plus,
   Search,
   Sparkles,
   Sun,
-  Trash2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useUIStore, type ThemePreference } from "@/store/ui"
-import {
-  useDeleteWorkspace,
-  useUpdateWorkspace,
-  useWorkspaceDetails,
-  useWorkspaces,
-} from "@/hooks/queries/useWorkspaces"
+import { useUpdateWorkspace, useWorkspaceDetails, useWorkspaces } from "@/hooks/queries/useWorkspaces"
+import { usePinnedBoards, useUpdateBoard } from "@/hooks/queries/useBoards"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { CreateWorkspaceDialog } from "@/features/workspace/components/CreateWorkspaceDialog"
+import { WorkspaceDialog } from "@/features/workspace/components/WorkspaceDialog"
+import { WorkspaceActions } from "@/features/workspace/components/WorkspaceActions"
+import { BoardActions } from "@/features/board/components/BoardActions"
+import { WorkspaceTile } from "@/components/common/WorkspaceTile"
+import { InlineRenameInput } from "@/components/common/InlineRenameInput"
 import { usePinnedCards } from "@/hooks/queries/useCards"
 import { FluxMark } from "./FluxMark"
 import { MOD_KEY as MOD } from "@/utils/platform"
-import { useOpenCard } from "@/hooks/useOpenCard"
-import type { Workspace, WorkspaceDetail } from "@/types"
+import { boardPath, useOpenCard } from "@/hooks/useOpenCard"
+import type { WorkspaceDetail } from "@/types"
 
+/** Pinned boards and cards share this many rows. */
 const PINNED_LIMIT = 8
 
-// Decorative initial tiles, picked by workspace id so a workspace keeps its colour.
-const TILE_TONES = [
-  "bg-brand-soft text-brand-ink",
-  "bg-success-soft text-success",
-  "bg-warning-soft text-warning-ink",
-  "bg-hover text-text-2",
-]
-
-function tileTone(id: string) {
-  let hash = 0
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0
-  return TILE_TONES[Math.abs(hash) % TILE_TONES.length]
-}
+/** What is being renamed in place: a workspace row or a board row. */
+type Renaming = { kind: "workspace" | "board"; id: string } | null
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: "system", label: "System", icon: Monitor },
@@ -80,18 +66,17 @@ export function Sidebar() {
 
   const { data: workspaces } = useWorkspaces()
   const { data: pinned } = usePinnedCards()
+  const { data: pinnedBoards } = usePinnedBoards()
+  const pinnedBoardRows = (pinnedBoards ?? []).slice(0, PINNED_LIMIT)
+  const pinnedCardRows = (pinned ?? []).slice(0, PINNED_LIMIT - pinnedBoardRows.length)
   const openCard = useOpenCard()
   const selectedCardId = useUIStore((s) => (s.editorPanelOpen ? s.selectedCardId : null))
   const { mutate: updateWorkspace } = useUpdateWorkspace()
-  const { mutate: deleteWorkspace } = useDeleteWorkspace()
+  const { mutate: updateBoard } = useUpdateBoard()
 
   const [expanded, setExpanded] = useState<string[]>([])
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const [renamingId, setRenamingId] = useState<string | null>(null)
-  const [renameValue, setRenameValue] = useState("")
-  const renameInputRef = useRef<HTMLInputElement>(null)
-  const committingRef = useRef(false)
-  const savedRenameValue = useRef("")
+  const [renaming, setRenaming] = useState<Renaming>(null)
 
   // Open the workspace you are inside, so its boards are visible.
   useEffect(() => {
@@ -109,39 +94,9 @@ export function Sidebar() {
     setExpanded((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   }
 
-  function startRename(id: string, currentTitle: string) {
-    committingRef.current = false
-    savedRenameValue.current = currentTitle
-    setRenamingId(id)
-    setRenameValue(currentTitle)
-    setTimeout(() => renameInputRef.current?.select(), 0)
-  }
-
-  function commitRename() {
-    if (committingRef.current) return
-    committingRef.current = true
-    const trimmed = renameValue.trim()
-    if (trimmed && renamingId && trimmed !== savedRenameValue.current) {
-      updateWorkspace({ id: renamingId, data: { title: trimmed } })
-    }
-    setRenamingId(null)
-  }
-
-  function handleRenameKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter") commitRename()
-    if (e.key === "Escape") {
-      committingRef.current = true
-      setRenamingId(null)
-    }
-  }
-
-  function handleDelete(ws: Workspace) {
-    deleteWorkspace(ws.id, {
-      onSuccess: () => {
-        setExpanded((ids) => ids.filter((x) => x !== ws.id))
-        if (pathname.startsWith(`/workspaces/${ws.id}`)) navigate("/dashboard")
-      },
-    })
+  function handleWorkspaceDeleted(id: string) {
+    setExpanded((ids) => ids.filter((x) => x !== id))
+    if (pathname.startsWith(`/workspaces/${id}`)) navigate("/dashboard")
   }
 
   const ThemeIcon = THEME_OPTIONS.find((o) => o.value === theme)?.icon ?? Monitor
@@ -190,11 +145,30 @@ export function Sidebar() {
             onClick={() => navigate("/dashboard")}
           />
 
-          {/* Pinned cards */}
-          {pinned && pinned.length > 0 && (
+          {/* Pinned boards, then cards */}
+          {pinnedBoardRows.length + pinnedCardRows.length > 0 && (
             <>
               <div className="px-2 pt-4.5 pb-1.5 text-[11.5px] font-semibold tracking-[0.02em] text-text-3">Pinned</div>
-              {pinned.slice(0, PINNED_LIMIT).map((card) => (
+              {pinnedBoardRows.map((board) => {
+                const to = boardPath(board.id, board.workspace_id)
+                const active = pathname === to
+                return (
+                  <Link
+                    key={board.id}
+                    to={to}
+                    title={board.workspace_title ? `${board.title} · ${board.workspace_title}` : board.title}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-7.5 w-full items-center gap-2.5 rounded-md px-2 text-[13.5px] transition-colors",
+                      active ? "bg-active font-medium text-text" : "text-text hover:bg-hover"
+                    )}
+                  >
+                    <Kanban size={15} aria-hidden="true" className="shrink-0 text-text-3" />
+                    <span className="truncate">{board.title}</span>
+                  </Link>
+                )
+              })}
+              {pinnedCardRows.map((card) => (
                 <button
                   key={card.id}
                   onClick={() => openCard(card)}
@@ -247,44 +221,30 @@ export function Sidebar() {
                       >
                         {isOpen ? <ChevronDown size={12} strokeWidth={2.4} /> : <ChevronRight size={12} strokeWidth={2.4} />}
                       </button>
-                      <span
-                        aria-hidden="true"
-                        className={cn("grid size-4.5 shrink-0 place-items-center rounded-[5px] text-[10.5px] font-bold", tileTone(ws.id))}
-                      >
-                        {ws.title.charAt(0).toUpperCase()}
-                      </span>
-                      {renamingId === ws.id ? (
-                        <input
-                          ref={renameInputRef}
-                          value={renameValue}
-                          aria-label="Workspace name"
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          onBlur={commitRename}
-                          onKeyDown={handleRenameKeyDown}
-                          className="min-w-0 flex-1 rounded bg-surface px-1 text-[13.5px] outline-none ring-1 ring-brand"
+                      <WorkspaceTile title={ws.title} color={ws.color} />
+                      {renaming?.kind === "workspace" && renaming.id === ws.id ? (
+                        <InlineRenameInput
+                          value={ws.title}
+                          label="Workspace name"
+                          onCommit={(title) => updateWorkspace({ id: ws.id, data: { title } })}
+                          onDone={() => setRenaming(null)}
+                          className="h-6.5 text-[13.5px] font-medium"
                         />
                       ) : (
                         <Link to={`/workspaces/${ws.id}`} className="min-w-0 flex-1 truncate font-medium">
                           {ws.title}
                         </Link>
                       )}
-                      <span className="text-[11.5px] text-text-3 group-hover:hidden">{ws.board_count}</span>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          aria-label={`${ws.title} options`}
-                          className="hidden size-5.5 shrink-0 place-items-center rounded text-text-3 hover:bg-active hover:text-text group-hover:grid data-popup-open:grid"
-                        >
-                          <MoreHorizontal size={14} />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-36">
-                          <DropdownMenuItem onClick={() => startRename(ws.id, ws.title)}>
-                            <Pencil /> Rename
-                          </DropdownMenuItem>
-                          <DropdownMenuItem variant="destructive" onClick={() => handleDelete(ws)}>
-                            <Trash2 /> Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <span className="pr-1 text-[11.5px] text-text-3 group-focus-within:hidden group-hover:hidden">
+                        {ws.board_count}
+                      </span>
+                      <WorkspaceActions
+                        workspace={ws}
+                        align="start"
+                        onRename={() => setRenaming({ kind: "workspace", id: ws.id })}
+                        onDeleted={() => handleWorkspaceDeleted(ws.id)}
+                        triggerClassName="hidden size-5.5 rounded hover:bg-active group-focus-within:grid group-hover:grid data-popup-open:grid"
+                      />
                     </div>
 
                     {isOpen && (
@@ -296,19 +256,41 @@ export function Sidebar() {
                         {detail?.boards.map((board) => {
                           const to = `/workspaces/${ws.id}/boards/${board.id}`
                           const active = pathname === to
+                          const isRenaming = renaming?.kind === "board" && renaming.id === board.id
                           return (
-                            <Link
+                            <div
                               key={board.id}
-                              to={to}
-                              aria-current={active ? "page" : undefined}
                               className={cn(
-                                "flex h-7.5 items-center gap-2 rounded-md px-2 text-[13.5px] transition-colors",
+                                "group/board flex h-7.5 items-center gap-2 rounded-md pr-1 pl-2 text-[13.5px] transition-colors",
                                 active ? "bg-active font-medium text-text" : "text-text-2 hover:bg-hover hover:text-text"
                               )}
                             >
                               <Kanban size={15} aria-hidden="true" className="shrink-0" />
-                              <span className="truncate">{board.title}</span>
-                            </Link>
+                              {isRenaming ? (
+                                <InlineRenameInput
+                                  value={board.title}
+                                  label="Board name"
+                                  onCommit={(title) => updateBoard({ id: board.id, data: { title } })}
+                                  onDone={() => setRenaming(null)}
+                                  className="h-6.5 text-[13.5px]"
+                                />
+                              ) : (
+                                <Link
+                                  to={to}
+                                  aria-current={active ? "page" : undefined}
+                                  className="min-w-0 flex-1 truncate"
+                                >
+                                  {board.title}
+                                </Link>
+                              )}
+                              <BoardActions
+                                board={board}
+                                workspace={ws}
+                                align="start"
+                                onRename={() => setRenaming({ kind: "board", id: board.id })}
+                                triggerClassName="hidden size-5.5 rounded hover:bg-active group-focus-within/board:grid group-hover/board:grid data-popup-open:grid"
+                              />
+                            </div>
                           )
                         })}
                       </div>
@@ -349,7 +331,7 @@ export function Sidebar() {
         </div>
       </aside>
 
-      <CreateWorkspaceDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
+      <WorkspaceDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
     </>
   )
 }

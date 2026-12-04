@@ -1,6 +1,10 @@
+/** Workspace tile colour; same palette (and tokens) as tags. */
+export type WorkspaceColor = TagColor
+
 export interface Workspace {
   id: string
   title: string
+  color: WorkspaceColor
   created_at: string
   updated_at: string
   board_count: number
@@ -24,6 +28,20 @@ export interface Board {
   done_count: number
   /** Latest card edit on the board, or null when it has no cards. */
   last_activity_at: string | null
+  pinned: boolean
+}
+
+/** How a new board starts: "simple" adds To do / In progress / Done. */
+export type BoardTemplate = "simple" | "empty"
+
+/** A board pinned to the sidebar. */
+export interface PinnedBoard {
+  id: string
+  title: string
+  workspace_id: string | null
+  workspace_title: string | null
+  workspace_color: WorkspaceColor | null
+  pinned_at: string
 }
 
 export type TagColor = "blue" | "purple" | "green" | "amber" | "red" | "gray"
@@ -190,6 +208,7 @@ export type StatusCounts = Record<ColumnStatus, number>
 
 export interface DashboardBoard extends Board {
   workspace_title: string | null
+  workspace_color: WorkspaceColor | null
   todo_count: number
   in_progress_count: number
   review_count: number

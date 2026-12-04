@@ -7,6 +7,7 @@ from .home_serializers import HomeCardSerializer
 
 class DashboardBoardSerializer(BoardSerializer):
     workspace_title = serializers.CharField(source="workspace.title", read_only=True, allow_null=True, default=None)
+    workspace_color = serializers.CharField(source="workspace.color", read_only=True, allow_null=True, default=None)
     todo_count = serializers.SerializerMethodField()
     in_progress_count = serializers.IntegerField(read_only=True)
     review_count = serializers.IntegerField(read_only=True)
@@ -17,7 +18,7 @@ class DashboardBoardSerializer(BoardSerializer):
         model = Board
         fields = [
             *BoardSerializer.Meta.fields,
-            "workspace_title", "todo_count", "in_progress_count", "review_count", "due_week_count", "overdue_count",
+            "workspace_title", "workspace_color", "todo_count", "in_progress_count", "review_count", "due_week_count", "overdue_count",
         ]
 
     def get_todo_count(self, board):

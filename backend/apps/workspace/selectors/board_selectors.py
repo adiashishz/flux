@@ -14,6 +14,10 @@ def list_boards():
     return Board.objects.select_related("workspace").order_by("workspace__title", "position")
 
 
+def list_pinned_boards():
+    return Board.objects.filter(pinned_at__isnull=False).select_related("workspace").order_by("-pinned_at")
+
+
 def with_progress(queryset):
     """Adds card_count, done_count (cards in done columns) and last_activity_at (latest card edit).
     Ordered by position: Django drops Meta.ordering on aggregate (GROUP BY) queries. Callers may re-order."""

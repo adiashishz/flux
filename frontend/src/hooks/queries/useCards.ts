@@ -55,9 +55,12 @@ export function useCreateCard(boardId: string) {
   })
 }
 
-export function useUpdateCard(boardId?: string) {
+/** autosave: the note editor's saves; a failed one isn't offered a Retry, since the next edit saves anyway
+ * and re-sending old content could overwrite newer text. */
+export function useUpdateCard(boardId?: string, { autosave = false }: { autosave?: boolean } = {}) {
   const qc = useQueryClient()
   return useMutation({
+    meta: { noRetry: autosave },
     mutationFn: ({ id, data }: { id: string; data: cardsApi.CardUpdate }) =>
       cardsApi.updateCard(id, data),
     onSuccess: (updatedCard, { id, data }) => {

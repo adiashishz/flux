@@ -18,6 +18,7 @@ export function usePlanWeek(boardId?: string) {
 
   const start = useMutation({
     mutationFn: (focus: string) => aiApi.startPlan(boardId!, focus),
+    meta: { silentError: true }, // shown in the plan panel
     onSuccess: (run) => {
       qc.setQueryData(runKeys.detail(run.id), run)
       setRunId(run.id)

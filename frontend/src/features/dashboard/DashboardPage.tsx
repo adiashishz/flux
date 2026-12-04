@@ -8,7 +8,7 @@ import { useUIStore } from "@/store/ui"
 import { cn } from "@/lib/utils"
 import { parseISODate } from "@/utils/dueDate"
 import { groupThisWeek } from "@/features/home/homeLogic"
-import { CreateBoardDialog } from "@/features/board/components/CreateBoardDialog"
+import { BoardDialog } from "@/features/board/components/BoardDialog"
 import { boardsSubtitle } from "./dashboardLogic"
 import { StatTiles } from "./components/StatTiles"
 import { WhereThingsStand } from "./components/WhereThingsStand"
@@ -86,7 +86,7 @@ export function DashboardPage() {
         )}
       </div>
 
-      <CreateBoardDialog open={newBoardOpen} onClose={() => setNewBoardOpen(false)} />
+      <BoardDialog open={newBoardOpen} onClose={() => setNewBoardOpen(false)} />
     </div>
   )
 }

@@ -79,3 +79,10 @@ export function boardsSubtitle(totals: DashboardTotals, hasPersonal: boolean): s
   const workspaces = plural(totals.workspaces, "workspace", "workspaces")
   return `${boards} across ${workspaces}${hasPersonal ? " and your personal space" : ""}`
 }
+
+/** The board's workspace as the board dialogs want it, or null for a personal board. */
+export function dashboardWorkspace(board: DashboardBoard) {
+  return board.workspace_id && board.workspace_title
+    ? { id: board.workspace_id, title: board.workspace_title, color: board.workspace_color ?? "blue" }
+    : null
+}

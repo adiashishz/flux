@@ -2,6 +2,7 @@ import { forwardRef } from "react"
 import { Kanban } from "lucide-react"
 import { cn } from "@/lib/utils"
 import relativeTime from "@/utils/relativeTime"
+import { stopUnlessEscape } from "@/components/common/EventBoundary"
 import type { Board } from "@/types"
 
 // Decorative tile colours, picked by board id so a board keeps its colour everywhere.
@@ -87,7 +88,7 @@ export const BoardRow = forwardRef<HTMLDivElement, BoardRowProps>(function Board
         className="flex justify-end"
         onClick={(e) => e.stopPropagation()}
         onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={stopUnlessEscape}
       >
         {actions}
       </div>

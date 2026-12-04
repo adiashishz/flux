@@ -4,6 +4,7 @@ import { Sidebar } from "./Sidebar"
 import { EditorPanel } from "@/features/editor/EditorPanel"
 import { AIPanel } from "@/features/ai/AIPanel"
 import { SearchDialog } from "@/features/search/SearchDialog"
+import { Toaster } from "@/components/common/Toaster"
 import { useUIStore } from "@/store/ui"
 import { useApplyTheme } from "@/hooks/useApplyTheme"
 
@@ -34,6 +35,7 @@ export function AppLayout() {
       <EditorPanel />
       <AIPanel />
       <SearchDialog />
+      <Toaster />
     </div>
   )
 }

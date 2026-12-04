@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { BoardRow } from "@/features/board/components/BoardRow"
 import { cn } from "@/lib/utils"
-import { ALL_TAB, boardTabs, filterBoards, sortBoards, type SortKey } from "../dashboardLogic"
+import { ALL_TAB, boardTabs, dashboardWorkspace, filterBoards, sortBoards, type SortKey } from "../dashboardLogic"
 import { BoardCard } from "./BoardCard"
+import { BoardActions } from "@/features/board/components/BoardActions"
 import type { DashboardBoard } from "@/types"
 
 type View = "grid" | "list"
@@ -126,6 +127,7 @@ export function BoardsSection({ boards, onOpenBoard, onNewBoard }: BoardsSection
               board={board}
               subtitle={board.workspace_title ?? "Personal"}
               onOpen={() => onOpenBoard(board)}
+              actions={<BoardActions board={board} workspace={dashboardWorkspace(board)} triggerClassName="hover:bg-active" />}
               className="border-t border-border-subtle bg-surface first:border-t-0"
             />
           ))}

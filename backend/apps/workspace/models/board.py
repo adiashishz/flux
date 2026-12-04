@@ -14,9 +14,15 @@ class Board(BaseModel):
     )
 
     position = models.IntegerField(default=1000)
+    # When the board was pinned to the sidebar; None means not pinned.
+    pinned_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["position"]
 
     def __str__(self):
         return self.title
+
+    @property
+    def pinned(self):
+        return self.pinned_at is not None

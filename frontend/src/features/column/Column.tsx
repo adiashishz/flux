@@ -1,16 +1,14 @@
-import { useState, useRef, useEffect, useContext } from "react"
-import { MoreHorizontal, Plus } from "lucide-react"
+import { useState, useContext } from "react"
+import { Pencil, Plus, Trash2 } from "lucide-react"
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
 import { CardList } from "@/features/card/CardList"
 import { DragDisabledContext } from "@/features/board/dragContext"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+import { ActionsMenu } from "@/components/common/ActionsMenu"
+import { ConfirmDeleteDialog, Strong, count } from "@/components/common/ConfirmDeleteDialog"
+import { InlineRenameInput } from "@/components/common/InlineRenameInput"
+import { toast } from "@/store/toast"
 import { useDeleteColumn, useUpdateColumn } from "@/hooks/queries/useBoards"
 import { useCreateCard } from "@/hooks/queries/useCards"
 import { cn } from "@/lib/utils"
@@ -23,13 +21,12 @@ interface ColumnProps {
 }
 
 export function Column({ column, boardId, activeCardId }: ColumnProps) {
-  const { mutate: deleteColumn } = useDeleteColumn(boardId)
+  const { mutate: deleteColumn, isPending: deleting } = useDeleteColumn(boardId)
   const { mutate: updateColumn } = useUpdateColumn(boardId)
   const { mutate: createCard } = useCreateCard(boardId)
 
   const [editing, setEditing] = useState(false)
-  const [titleValue, setTitleValue] = useState(column.title)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const dragDisabled = useContext(DragDisabledContext)
   const {
@@ -45,23 +42,16 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
 
   const { setNodeRef: setDropRef } = useDroppable({ id: column.id })
 
-  useEffect(() => {
-    if (editing) inputRef.current?.select()
-  }, [editing])
+  // The server's count: the cards shown may be narrowed by the board's tag filter.
+  const cardTotal = column.card_count ?? column.cards.length
 
-  function commitTitle() {
-    const trimmed = titleValue.trim()
-    if (trimmed && trimmed !== column.title) {
-      updateColumn({ id: column.id, data: { title: trimmed } })
-    } else {
-      setTitleValue(column.title)
-    }
-    setEditing(false)
-  }
-
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Enter") commitTitle()
-    if (e.key === "Escape") { setTitleValue(column.title); setEditing(false) }
+  function handleDelete() {
+    deleteColumn(column.id, {
+      onSuccess: () => {
+        setConfirmDelete(false)
+        toast.success(`Column “${column.title}” deleted`)
+      },
+    })
   }
 
   function addCard() {
@@ -83,15 +73,12 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
       >
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-text-4" />
         {editing ? (
-          <input
-            ref={inputRef}
-            value={titleValue}
-            aria-label="Column name"
-            onChange={(e) => setTitleValue(e.target.value)}
-            onBlur={commitTitle}
-            onKeyDown={handleKeyDown}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="w-full min-w-0 rounded bg-surface px-1 text-[13.5px] font-semibold text-text outline-none ring-1 ring-brand"
+          <InlineRenameInput
+            value={column.title}
+            label="Column name"
+            onCommit={(title) => updateColumn({ id: column.id, data: { title } })}
+            onDone={() => setEditing(false)}
+            className="h-6.5 text-[13.5px] font-semibold"
           />
         ) : (
           <h2
@@ -112,27 +99,45 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
         >
           <Plus size={14} />
         </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`${column.title} options`}
-            className="grid size-6.5 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <MoreHorizontal size={14} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem onClick={() => setEditing(true)}>Rename</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onClick={() => deleteColumn(column.id)}>
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ActionsMenu
+          label={`${column.title} actions`}
+          iconSize={14}
+          triggerClassName="size-6.5 rounded-md"
+          actions={[
+            { label: "Rename", icon: <Pencil />, role: "rename", onSelect: () => setEditing(true) },
+            {
+              label: "Delete…",
+              icon: <Trash2 />,
+              role: "delete",
+              separatorBefore: true,
+              onSelect: () => setConfirmDelete(true),
+            },
+          ]}
+        />
       </div>
+      <ConfirmDeleteDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`Delete “${column.title}”?`}
+        description={
+          cardTotal > 0 ? (
+            <>
+              This deletes the column with its <Strong>{count(cardTotal, "card")}</Strong>, including their notes. This
+              can't be undone.
+            </>
+          ) : (
+            "This deletes the empty column. This can't be undone."
+          )
+        }
+        confirmLabel="Delete column"
+        onConfirm={handleDelete}
+        pending={deleting}
+      />
 
       {/* Cards — droppable area */}
       <div ref={setDropRef} className="min-h-2 flex-1 overflow-y-auto">
         <SortableContext items={column.cards.map(c => c.id)} strategy={verticalListSortingStrategy}>
-          <CardList cards={column.cards} activeCardId={activeCardId} />
+          <CardList cards={column.cards} boardId={boardId} activeCardId={activeCardId} />
         </SortableContext>
       </div>
 

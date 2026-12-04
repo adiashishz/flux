@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Plus, FolderOpen } from "lucide-react"
-import { CreateWorkspaceDialog } from "./components/CreateWorkspaceDialog"
+import { Plus } from "lucide-react"
+import { WorkspaceDialog } from "./components/WorkspaceDialog"
+import { WorkspaceTile } from "@/components/common/WorkspaceTile"
 import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { useUIStore } from "@/store/ui"
 import { cn } from "@/utils/cn"
@@ -57,9 +58,7 @@ export function WorkspaceList() {
                   onClick={() => navigate(`/workspaces/${ws.id}`)}
                   className="flex h-32 flex-col items-start gap-3 rounded-[14px] border border-border bg-surface p-4 text-left shadow-[0_1px_2px_rgba(28,28,26,0.04)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-md"
                 >
-                  <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-brand-soft text-brand">
-                    <FolderOpen size={16} />
-                  </span>
+                  <WorkspaceTile title={ws.title} color={ws.color} className="size-8 rounded-lg text-[14px]" />
                   <div className="mt-auto">
                     <p className="mb-0.5 text-sm font-[550] text-text">{ws.title}</p>
                     <p className="text-xs text-text-3">
@@ -73,7 +72,7 @@ export function WorkspaceList() {
         </div>
       </div>
 
-      <CreateWorkspaceDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <WorkspaceDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
     </div>
   )
 }

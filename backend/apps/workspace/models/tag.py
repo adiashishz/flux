@@ -2,13 +2,14 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from apps.core.models import BaseModel
+from apps.workspace.constants import COLOR_CHOICES, COLORS
 
 
 class Tag(BaseModel):
     """A label shared across every board. Names are unique ignoring case."""
 
-    COLORS = ("blue", "purple", "green", "amber", "red", "gray")
-    COLOR_CHOICES = [(c, c) for c in COLORS]
+    COLORS = COLORS
+    COLOR_CHOICES = COLOR_CHOICES
 
     name = models.CharField(max_length=40)
     color = models.CharField(max_length=10, choices=COLOR_CHOICES, default="blue")

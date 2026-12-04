@@ -78,6 +78,15 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+
+  /* Toast icons sit on bg-ink, which flips between themes. */
+  --color-toast-success: #8ED3AB;
+  --color-toast-error: #F4A29C;
+
+  /* Floating layers: dialogs, menus, toasts (dark values below). */
+  --shadow-dialog: 0 24px 60px rgba(28, 28, 26, 0.14), 0 2px 6px rgba(28, 28, 26, 0.05);
+  --shadow-menu: 0 16px 40px rgba(28, 28, 26, 0.14), 0 2px 6px rgba(28, 28, 26, 0.05);
+  --shadow-toast: 0 12px 32px rgba(28, 28, 26, 0.24);
 }
 
 :root[data-theme="dark"] {
@@ -122,6 +131,11 @@
   --color-tag-amber-bg: #3A2D1C;  --color-tag-amber-ink: #EBC28A;
   --color-tag-red-bg: #3A1F1F;    --color-tag-red-ink: #F2A3A3;
   --color-tag-gray-bg: #2A2A28;   --color-tag-gray-ink: #C9C8C3;
+  --color-toast-success: #2F8F5B;
+  --color-toast-error: #B42318;
+  --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-menu: 0 16px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @layer base {

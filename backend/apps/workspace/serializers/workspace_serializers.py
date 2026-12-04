@@ -8,7 +8,7 @@ class WorkspaceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workspace
-        fields = ["id", "title", "created_at", "updated_at", "board_count"]
+        fields = ["id", "title", "color", "created_at", "updated_at", "board_count"]
         read_only_fields = ["id", "created_at", "updated_at", "board_count"]
 
 
@@ -18,5 +18,5 @@ class WorkspaceDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workspace
-        fields = ["id", "title", "created_at", "updated_at", "board_count", "boards"]
+        fields = ["id", "title", "color", "created_at", "updated_at", "board_count", "boards"]
         read_only_fields = ["id", "created_at", "updated_at", "board_count", "boards"]
