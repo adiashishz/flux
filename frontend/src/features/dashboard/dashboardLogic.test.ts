@@ -7,7 +7,7 @@ import type { DashboardBoard, DashboardTotals } from "@/types"
 const board = (title: string, change: Partial<DashboardBoard> = {}): DashboardBoard => ({
   id: title, title, description: "", workspace_id: null, workspace_title: null, position: 0,
   created_at: "", updated_at: "", column_count: 0, card_count: 0, done_count: 0, last_activity_at: null,
-  todo_count: 0, in_progress_count: 0, review_count: 0, due_week_count: 0, overdue_count: 0, ...change,
+  pinned: false, workspace_color: null, todo_count: 0, in_progress_count: 0, review_count: 0, due_week_count: 0, overdue_count: 0, ...change,
 })
 
 const studio = { workspace_id: "s", workspace_title: "Studio" }

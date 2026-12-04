@@ -10,9 +10,7 @@ import {
   Clock,
   Maximize2,
   Minimize2,
-  MoreHorizontal,
   Pin,
-  Trash2,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -22,7 +20,6 @@ import {
   useCard,
   useCardLookup,
   useCreateCard,
-  useDeleteCard,
   useMoveCard,
   useUpdateCard,
 } from "@/hooks/queries/useCards"
@@ -36,7 +33,6 @@ import { useDebounce } from "@/hooks/useDebounce"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
@@ -46,6 +42,7 @@ import { MOD_KEY } from "@/utils/platform"
 import { TipTapEditor } from "./components/TipTapEditor"
 import { DueDatePicker } from "./components/DueDatePicker"
 import { TagPicker } from "@/features/tags/TagPicker"
+import { CardActions } from "@/features/card/components/CardActions"
 import { useCreateTag, useTags, useUpdateTag } from "@/hooks/queries/useTags"
 import { checklistStats, linkedCardIds, parseNoteJSON, readingMinutes, wordCount, type ChecklistStats } from "./noteStats"
 import type { Backlink, BoardDetail, CardDetail } from "@/types"
@@ -69,9 +66,8 @@ export function EditorPanel() {
 
   const { data: card } = useCard(selectedCardId)
   const { data: board } = useBoard(boardId)
-  const update = useUpdateCard(boardId)
+  const update = useUpdateCard(boardId, { autosave: true })
   const { mutate: updateCard } = update
-  const { mutate: deleteCard } = useDeleteCard(boardId)
   const { mutate: moveCard, isPending: moving } = useMoveCard(boardId)
   const { mutateAsync: createCardAsync } = useCreateCard(boardId)
   const openCard = useOpenCard()
@@ -218,10 +214,8 @@ export function EditorPanel() {
     if (card) updateCard({ id: card.id, data: { pinned: !card.pinned } })
   }
 
-  function handleDelete() {
-    if (!card) return
+  function stopAutosave() {
     initialized.current = false // nothing left to save
-    deleteCard(card.id, { onSuccess: closeEditor })
   }
 
   function handleMove(columnId: string) {
@@ -244,7 +238,7 @@ export function EditorPanel() {
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || useUIStore.getState().searchOpen) return
       const target = e.target as HTMLElement | null
-      if (target?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return
+      if (target?.closest('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]')) return
       const state = useUIStore.getState()
       if (e.key === "Escape") {
         if (state.editorMode === "focus") state.setEditorMode("peek")
@@ -265,7 +259,7 @@ export function EditorPanel() {
       ? "saving"
       : "saved"
 
-  const headerProps = { card, board, saveState, moving, onMove: handleMove, onDelete: handleDelete, onPin: handlePin }
+  const headerProps = { card, board, boardId, saveState, moving, onMove: handleMove, beforeDelete: stopAutosave, onPin: handlePin }
 
   return (
     <aside
@@ -388,7 +382,8 @@ interface HeaderProps {
   saveState: SaveState
   moving: boolean
   onMove: (columnId: string) => void
-  onDelete: () => void
+  boardId: string
+  beforeDelete: () => void
   onPin: () => void
 }
 
@@ -412,7 +407,7 @@ function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () 
         Focus
       </button>
       {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
-      {card && <MoreMenu onDelete={props.onDelete} />}
+      {card && <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} />}
       <IconButton label="Close" onClick={onClose}>
         <X size={15} />
       </IconButton>
@@ -440,7 +435,7 @@ function FocusHeader({ onExit, ...props }: HeaderProps & { onExit: () => void })
       <div className="flex-1" />
       {card && <SaveIndicator state={props.saveState} />}
       {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
-      {card && <MoreMenu onDelete={props.onDelete} />}
+      {card && <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} />}
       <button
         onClick={onExit}
         className="ml-1 flex h-7.5 items-center gap-2 rounded-lg border border-border px-2.5 text-[12.5px] text-text transition-colors hover:bg-hover"
@@ -621,21 +616,15 @@ function PinButton({ pinned, onClick }: { pinned: boolean; onClick: () => void }
   )
 }
 
-function MoreMenu({ onDelete }: { onDelete: () => void }) {
+function MoreMenu({ card, boardId, beforeDelete }: { card: CardDetail; boardId: string; beforeDelete: () => void }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label="More options"
-        className="grid size-7.5 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
-      >
-        <MoreHorizontal size={15} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuItem variant="destructive" onClick={onDelete}>
-          <Trash2 /> Delete card
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <CardActions
+      card={card}
+      boardId={boardId}
+      showPin={false}
+      beforeDelete={beforeDelete}
+      triggerClassName="size-7.5 rounded-md"
+    />
   )
 }
 

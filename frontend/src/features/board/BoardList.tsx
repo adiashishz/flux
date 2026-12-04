@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { useUIStore } from "@/store/ui"
-import { Plus, Kanban, MoreHorizontal, Pencil, Trash2 } from "lucide-react"
+import { Plus, Kanban } from "lucide-react"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import {
   DndContext,
@@ -16,30 +16,23 @@ import {
 import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { useQueryClient } from "@tanstack/react-query"
-import { CreateBoardDialog } from "./components/CreateBoardDialog"
-import { EditBoardDialog } from "./components/EditBoardDialog"
+import { BoardDialog, type BoardDialogWorkspace } from "./components/BoardDialog"
+import { BoardActions } from "./components/BoardActions"
 import { BoardRow } from "./components/BoardRow"
 import { cn } from "@/utils/cn"
-import { useDeleteBoard, useMoveBoard } from "@/hooks/queries/useBoards"
+import { useMoveBoard } from "@/hooks/queries/useBoards"
 import { useWorkspace } from "@/hooks/queries/useWorkspaces"
 import { workspaceKeys } from "@/hooks/queries/useWorkspaces"
 import type { Board } from "@/types"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 
 interface SortableBoardRowProps {
   board: Board
   href: string
-  onEdit: (board: Board) => void
-  onDelete: (id: string) => void
+  workspace?: BoardDialogWorkspace
   isDraggingOverlay?: boolean
 }
 
-function SortableBoardRow({ board, href, onEdit, onDelete, isDraggingOverlay }: SortableBoardRowProps) {
+function SortableBoardRow({ board, href, workspace, isDraggingOverlay }: SortableBoardRowProps) {
   const navigate = useNavigate()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: board.id })
   const style = { transform: CSS.Transform.toString(transform), transition }
@@ -54,24 +47,7 @@ function SortableBoardRow({ board, href, onEdit, onDelete, isDraggingOverlay }: 
       onOpen={() => navigate(href)}
       dimmed={isDragging || isDraggingOverlay}
       className="border-t border-border-subtle bg-surface first:border-t-0"
-      actions={
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={`${board.title} options`}
-            className="grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-active hover:text-text"
-          >
-            <MoreHorizontal size={15} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem onClick={() => onEdit(board)}>
-              <Pencil /> Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" onClick={() => onDelete(board.id)}>
-              <Trash2 /> Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      }
+      actions={<BoardActions board={board} workspace={workspace} triggerClassName="hover:bg-active" />}
     />
   )
 }
@@ -79,11 +55,9 @@ function SortableBoardRow({ board, href, onEdit, onDelete, isDraggingOverlay }: 
 export function BoardList() {
   const { workspaceId } = useParams<{ workspaceId?: string }>()
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingBoard, setEditingBoard] = useState<Board | null>(null)
   const [activeBoard, setActiveBoard] = useState<Board | null>(null)
 
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
-  const { mutate: deleteBoard } = useDeleteBoard()
   const { mutate: moveBoard } = useMoveBoard(workspaceId)
   const qc = useQueryClient()
 
@@ -184,8 +158,7 @@ export function BoardList() {
                     key={board.id}
                     board={board}
                     href={boardHref(board.id)}
-                    onEdit={setEditingBoard}
-                    onDelete={deleteBoard}
+                    workspace={workspace}
                     isDraggingOverlay={board.id === activeBoard?.id}
                   />
                 ))}
@@ -206,15 +179,7 @@ export function BoardList() {
         </div>
       </div>
 
-      <CreateBoardDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        workspaceId={workspaceId}
-      />
-      <EditBoardDialog
-        board={editingBoard}
-        onClose={() => setEditingBoard(null)}
-      />
+      <BoardDialog open={dialogOpen} onClose={() => setDialogOpen(false)} workspace={workspace} />
     </div>
   )
 }

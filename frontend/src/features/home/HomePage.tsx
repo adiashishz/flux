@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import relativeTime from "@/utils/relativeTime"
 import { parseISODate } from "@/utils/dueDate"
 import { BoardRow } from "@/features/board/components/BoardRow"
-import { CreateBoardDialog } from "@/features/board/components/CreateBoardDialog"
+import { BoardDialog } from "@/features/board/components/BoardDialog"
 import { QuickCapture } from "./components/QuickCapture"
 import { ThisWeek } from "./components/ThisWeek"
 import { greeting, groupThisWeek, summarySentence } from "./homeLogic"
@@ -169,7 +169,7 @@ export function HomePage() {
         )}
       </div>
 
-      <CreateBoardDialog open={newBoardOpen} onClose={() => setNewBoardOpen(false)} />
+      <BoardDialog open={newBoardOpen} onClose={() => setNewBoardOpen(false)} />
     </div>
   )
 }

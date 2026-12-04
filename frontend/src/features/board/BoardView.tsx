@@ -19,13 +19,15 @@ import { Column } from "@/features/column/Column"
 import { AddColumnButton } from "@/features/column/components/AddColumnButton"
 import { useUIStore } from "@/store/ui"
 import { DragOverlayCard } from "@/features/card/components/DragOverlayCard"
-import { useBoard, boardKeys, useMoveColumn } from "@/hooks/queries/useBoards"
+import { useBoard, boardKeys, useMoveColumn, useUpdateBoard } from "@/hooks/queries/useBoards"
 import { useCreateCard, useMoveCard } from "@/hooks/queries/useCards"
 import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/utils/cn"
 import { filterCardsByTags } from "@/features/tags/tagLogic"
 import { TagFilterMenu } from "./components/TagFilterMenu"
+import { BoardActions } from "./components/BoardActions"
+import { InlineRenameInput } from "@/components/common/InlineRenameInput"
 import { DragDisabledContext } from "./dragContext"
 import type { Tag } from "@/types"
 import type { BoardDetail, Card as CardType, Column as ColumnType } from "@/types"
@@ -74,6 +76,8 @@ export function BoardView() {
   const notePeekOpen = useUIStore((s) => s.editorPanelOpen && s.editorMode === "peek")
 
   const [tagFilter, setTagFilter] = useState<string[]>([])
+  const [renamingTitle, setRenamingTitle] = useState(false)
+  const { mutate: updateBoard } = useUpdateBoard()
   const filtering = tagFilter.length > 0
   // Dragging is off while filtered: hidden cards would make the drop index wrong.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }))
@@ -275,6 +279,11 @@ export function BoardView() {
           <Sparkles size={14} className="text-brand" aria-hidden="true" />
           Ask AI
         </button>
+        <BoardActions
+          board={{ ...board, column_count: board.columns.length, card_count: cardCount }}
+          workspace={workspace}
+          onRename={() => setRenamingTitle(true)}
+        />
       </div>
 
       {/* Header */}
@@ -282,7 +291,17 @@ export function BoardView() {
         <div aria-hidden="true" className="mb-2.5 grid size-10 place-items-center rounded-[10px] bg-brand-soft text-brand">
           <Kanban size={20} />
         </div>
-        <h1 className="text-[32px] leading-[1.15] font-[650] tracking-[-0.025em] text-text">{board.title}</h1>
+        {renamingTitle ? (
+          <InlineRenameInput
+            value={board.title}
+            label="Board name"
+            onCommit={(title) => updateBoard({ id: board.id, data: { title } })}
+            onDone={() => setRenamingTitle(false)}
+            className="-ml-1.5 h-[44px] max-w-[720px] text-[32px] leading-[1.15] font-[650] tracking-[-0.025em]"
+          />
+        ) : (
+          <h1 className="text-[32px] leading-[1.15] font-[650] tracking-[-0.025em] text-text">{board.title}</h1>
+        )}
         {board.description && <p className="text-[15px] leading-normal text-text-2">{board.description}</p>}
       </header>
 

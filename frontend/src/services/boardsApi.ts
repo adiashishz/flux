@@ -1,13 +1,16 @@
 import { api } from "./api"
-import type { Board, BoardDetail } from "@/types"
+import type { Board, BoardDetail, BoardTemplate, PinnedBoard } from "@/types"
 
 export const getBoards = () =>
   api.get<Board[]>("/boards/").then(r => r.data)
 
-export const createBoard = (data: { title: string; description?: string }) =>
+export const getPinnedBoards = () =>
+  api.get<PinnedBoard[]>("/boards/pinned/").then(r => r.data)
+
+export const createBoard = (data: { title: string; description?: string; template?: BoardTemplate }) =>
   api.post<Board>("/boards/", data).then(r => r.data)
 
-export const updateBoard = (id: string, data: Partial<Pick<Board, "title" | "description">>) =>
+export const updateBoard = (id: string, data: Partial<Pick<Board, "title" | "description" | "pinned">>) =>
   api.patch<Board>(`/boards/${id}/`, data).then(r => r.data)
 
 export const deleteBoard = (id: string) =>
