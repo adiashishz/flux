@@ -20,7 +20,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
 8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
-9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API.
+9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API. Toasts have their own small store, `store/toast.ts` (`toast.success` / `toast.error`).
 10. **3-layer API pattern** — `services/api.ts` → `services/*Api.ts` → `hooks/queries/use*.ts`. No business logic in hooks or services.
 
 ---
@@ -87,6 +87,7 @@ API docs: http://localhost:7000/api/docs/
 - **`django.contrib.auth` in INSTALLED_APPS** — required by DRF even with auth disabled
 - **Settings module:** `DJANGO_SETTINGS_MODULE=config.settings.development` (set in `.env`)
 - **Tags and links:** `Tag` is global (names unique ignoring case); cards take `tag_ids`. Notes link to cards with the TipTap node `noteLink` (`attrs.cardId`, `attrs.label`); `CardService.update_card` rebuilds `CardLink` rows from the note on every save. `GET /cards/lookup/?ids=` gives live titles and `GET /cards/:id/backlinks/` the "Linked from" list. Keep the `noteLink` node when changing the editor schema, or saved links break.
+- **Workspaces and boards:** `Workspace.color` uses the tag palette (`constants.COLORS`). Boards are created through `BoardService.create_board` (`template`: `empty` by default, `simple` adds To do / In progress / Done) and updated through `BoardService.update_board` (`pinned` sets `pinned_at`, like cards). `GET /api/v1/boards/pinned/` feeds the sidebar's Pinned section with pinned cards.
 - **Dashboard:** `GET /api/v1/dashboard/` (`selectors/dashboard_selectors.py`). Card status comes from the column title (`constants.column_status`: Done, Review, In progress, else To do). Status colours are the `--color-status-*` tokens, checked with the dataviz palette validator.
 - **Home:** `GET /api/v1/home/` (`selectors/home_selectors.py`) returns everything the Home page shows in one request. "Open" cards are those not in a done column — `apps/workspace/constants.py` (`DONE_COLUMN_TITLES`, shared with plan-my-week). Board list endpoints annotate `card_count` / `done_count` / `last_activity_at` via `board_selectors.with_progress`.
 - **Service layer:** card create, update, and delete live in `CardService` (not in the views), so the HTTP API and the AI tools share one code path
@@ -104,6 +105,7 @@ API docs: http://localhost:7000/api/docs/
 - **`src/lib/utils.ts`** — re-export shim for shadcn compat only, do not add logic here
 - **Tailwind v4** — no `tailwind.config.js`, all tokens in `src/index.css` `@theme {}` block
 - **Colour tokens only** — use semantic classes (`bg-bg`, `bg-surface`, `bg-sidebar`, `bg-canvas`, `border-border`, `bg-hover`, `text-text` / `text-text-2` / `text-text-3`, `bg-brand` / `text-brand-ink` / `bg-brand-soft`, `bg-ink` + `text-on-ink` for primary buttons). Never hard-code hex or `slate-*` / `teal-*`. Dark values live under `:root[data-theme="dark"]`; the `dark:` variant keys off `data-theme` (set by `useApplyTheme` and a pre-paint script in `index.html`). shadcn's `accent` token means hover background — the brand colour is `brand`.
+- **Dialogs, menus, toasts** — every modal uses `ui/dialog` (or `ui/alert-dialog` for confirmations) with the pieces in `components/common/` (`dialogParts`, `ConfirmDeleteDialog`, `ActionsMenu` for ⋯ menus with F2 / ⌫, `InlineRenameInput`, `WorkspaceTile`, `ColorSwatches`, `Toaster`). Every delete goes through `ConfirmDeleteDialog`. Failed mutations toast globally from the `MutationCache` in `app/providers.tsx`; set `meta: { silentError: true }` when a mutation shows its own error, `noRetry` when re-sending would be unsafe. Dialogs and menus rendered inside a clickable or draggable row go in an `EventBoundary`: portalled React events still bubble to the row. Never stop Escape from propagating — base-ui closes popups from a document listener.
 - **Note panel** — `EditorPanel` floats over the board in `peek` mode (no scrim, board stays draggable) and fills the window in `focus` mode. Esc: focus → peek → closed; `⌘/Ctrl+Shift+F` toggles focus.
 - **Vite proxy** — `/api` → `http://localhost:7000` (set in `vite.config.ts`)
 - **EditorPanel auto-save** — debounced 800ms, sends `content_markdown` only. The server derives `content_preview` (plain text, 200 chars) and `checklist_done` / `checklist_total` from the TipTap JSON in `CardService.update_card` (`apps/workspace/services/note_content.py`)
@@ -120,23 +122,26 @@ frontend/src/
 │   ├── workspace/
 │   │   ├── WorkspaceList.tsx    ← DATA OWNER
 │   │   └── components/
-│   │       └── CreateWorkspaceDialog.tsx
+│   │       ├── WorkspaceDialog.tsx   ← new + edit (name, colour)
+│   │       └── WorkspaceActions.tsx  ← ⋯ menu + its dialogs
 │   ├── board/
 │   │   ├── BoardList.tsx        ← DATA OWNER (personal + workspace mode)
 │   │   ├── BoardView.tsx        ← DATA OWNER
 │   │   └── components/
-│   │       └── CreateBoardDialog.tsx
+│   │       ├── BoardDialog.tsx       ← new + edit
+│   │       └── BoardActions.tsx      ← ⋯ menu + its dialogs
 │   ├── column/
 │   │   ├── Column.tsx
 │   │   └── components/AddColumnButton.tsx
 │   ├── card/
 │   │   ├── CardList.tsx
-│   │   └── components/Card.tsx
+│   │   └── components/Card.tsx, CardActions.tsx
 │   └── editor/
 │       ├── EditorPanel.tsx      ← DATA OWNER (always mounted)
 │       └── components/
 ├── components/
 │   ├── ui/                      ← shadcn primitives only
+│   ├── common/                  ← shared dialog/menu/toast pieces (see Frontend notes)
 │   └── layout/                  ← AppLayout, Sidebar, Toolbar
 ├── services/
 │   ├── api.ts                   ← axios instance
@@ -149,7 +154,7 @@ frontend/src/
 │       ├── useWorkspaces.ts
 │       ├── useBoards.ts
 │       └── useCards.ts
-├── store/ui.ts                  ← Zustand UI state only
+├── store/ui.ts, toast.ts        ← Zustand UI state only
 ├── utils/                       ← cn, formatDate, relativeTime
 ├── lib/utils.ts                 ← shadcn re-export shim
 ├── types/index.ts
