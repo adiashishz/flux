@@ -19,7 +19,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 5. **No ViewSets** — each endpoint is a separate `APIView` subclass
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
-8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
+8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `CanvasPage`, `Sidebar`, `EditorPanel`, `SearchDialog`, and `AIPanel` fetch data; all other components receive props
 9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API. Toasts have their own small store, `store/toast.ts` (`toast.success` / `toast.error`).
 10. **3-layer API pattern** — `services/api.ts` → `services/*Api.ts` → `hooks/queries/use*.ts`. No business logic in hooks or services.
 
@@ -90,10 +90,11 @@ API docs: http://localhost:7000/api/docs/
 - **Workspaces and boards:** `Workspace.color` uses the tag palette (`constants.COLORS`). Boards are created through `BoardService.create_board` (`template`: `empty` by default, `simple` adds To do / In progress / Done) and updated through `BoardService.update_board` (`pinned` sets `pinned_at`, like cards). `GET /api/v1/boards/pinned/` feeds the sidebar's Pinned section with pinned cards.
 - **Dashboard:** `GET /api/v1/dashboard/` (`selectors/dashboard_selectors.py`). Card status comes from the column title (`constants.column_status`: Done, Review, In progress, else To do). Status colours are the `--color-status-*` tokens, checked with the dataviz palette validator.
 - **Home:** `GET /api/v1/home/` (`selectors/home_selectors.py`) returns everything the Home page shows in one request. "Open" cards are those not in a done column — `apps/workspace/constants.py` (`DONE_COLUMN_TITLES`, shared with plan-my-week). Board list endpoints annotate `card_count` / `done_count` / `last_activity_at` via `board_selectors.with_progress`.
+- **Canvas cards:** `Card.kind` is `note` (default) or `canvas`, fixed at create. A canvas card keeps its whiteboard in `Card.canvas`: `{version: 1, nodes, edges, viewport}` in React Flow's shape (nodes `{id, type, position, width?, height?, parentId?, data}`, edges `{id, source, target, sourceHandle?, targetHandle?, data}`), validated by `services/canvas_content.py` (2,000 nodes, 4,000 edges, 1 MB). The card's note still works (Notes opens the panel). Preview is the note text, else the canvas labels; any node with `data.cardId` becomes a `CardLink`; labels go into search and embeddings. `kind` comes with every card payload (board detail, pinned, home, lookup, backlinks, search) so clicks can route to the canvas; board detail never sends `canvas`. `POST /api/v1/ai/diagrams/` (`apps/ai/services/diagram.py`) returns a diagram (`title`, `nodes`, `edges`) and saves nothing: the client lays it out and inserts it.
 - **Service layer:** card create, update, and delete live in `CardService` (not in the views), so the HTTP API and the AI tools share one code path
 - **`apps/ai`:** `CardEmbedding` (pgvector, HNSW cosine index), `GET /api/v1/ai/search/?q=`, Celery task `embed_card` queued after commit by a `post_save` signal. Embeddings are skipped when the text hash and model are unchanged. A broker outage is logged and never fails a card save.
 - **Assistant:** `POST /api/v1/ai/chat/` streams SSE from a tool-use loop (`apps/ai/services/chat.py`, tools in `apps/ai/tools.py`). Off unless `AI_ENABLED=true` and a provider is configured (`AI_PROVIDER`: anthropic, gemini, groq, openrouter, mistral, ollama, openai_compatible; model vendors sit behind `apps/ai/services/providers/`). Also `POST /api/v1/ai/plans/` (plan my week as a Celery job) and `manage.py run_evals` (`make eval`). See `docs/ai-assistant.md`.
-- **Tests:** `uv run pytest` (pytest-django + factory_boy). `AI_EMBEDDINGS_ENABLED` is forced off in `conftest.py`. Frontend: `pnpm test` (vitest) for the SSE parser and chat reducer.
+- **Tests:** `uv run pytest` (pytest-django + factory_boy). `AI_EMBEDDINGS_ENABLED` is forced off in `conftest.py`. Frontend: `pnpm test` (vitest) for the SSE parser, chat reducer and the canvas helpers (history, serialize, layout, placement, export).
 - **Env examples:** `backend/.env.example` and `docker/.env.example`. Copy to `.env` locally.
 
 ---
@@ -103,9 +104,10 @@ API docs: http://localhost:7000/api/docs/
 - **shadcn `components.json`** — aliases use `src/` prefix (not `@/`). Do not change.
 - **shadcn component imports** use `@/lib/utils` — do not edit these imports
 - **`src/lib/utils.ts`** — re-export shim for shadcn compat only, do not add logic here
-- **Tailwind v4** — no `tailwind.config.js`, all tokens in `src/index.css` `@theme {}` block
+- **Tailwind v4** — no `tailwind.config.js`, all tokens in `src/index.css` `@theme {}` block. Tailwind only emits an `@theme` variable when a utility uses it, so tokens read only through `var()` (the canvas shape colours) go in the plain `:root {}` block next to it
 - **Colour tokens only** — use semantic classes (`bg-bg`, `bg-surface`, `bg-sidebar`, `bg-canvas`, `border-border`, `bg-hover`, `text-text` / `text-text-2` / `text-text-3`, `bg-brand` / `text-brand-ink` / `bg-brand-soft`, `bg-ink` + `text-on-ink` for primary buttons). Never hard-code hex or `slate-*` / `teal-*`. Dark values live under `:root[data-theme="dark"]`; the `dark:` variant keys off `data-theme` (set by `useApplyTheme` and a pre-paint script in `index.html`). shadcn's `accent` token means hover background — the brand colour is `brand`.
 - **Dialogs, menus, toasts** — every modal uses `ui/dialog` (or `ui/alert-dialog` for confirmations) with the pieces in `components/common/` (`dialogParts`, `ConfirmDeleteDialog`, `ActionsMenu` for ⋯ menus with F2 / ⌫, `InlineRenameInput`, `WorkspaceTile`, `ColorSwatches`, `Toaster`). Every delete goes through `ConfirmDeleteDialog`. Failed mutations toast globally from the `MutationCache` in `app/providers.tsx`; set `meta: { silentError: true }` when a mutation shows its own error, `noRetry` when re-sending would be unsafe. Dialogs and menus rendered inside a clickable or draggable row go in an `EventBoundary`: portalled React events still bubble to the row. Never stop Escape from propagating — base-ui closes popups from a document listener.
+- **Canvas** — `features/canvas/` on React Flow (`@xyflow/react` v13: `onNodesChange` gets a changeset, use `changes.applyTo(nodes)`). Undo/redo keeps whole-canvas snapshots committed when an edit finishes, not on every pointer move. Autosave is 800ms like notes and sends `canvas` only. Open cards with `useOpenCard` (canvas cards go to their URL). Keyboard handlers in nodes stop propagation for every key but Escape.
 - **Note panel** — `EditorPanel` floats over the board in `peek` mode (no scrim, board stays draggable) and fills the window in `focus` mode. Esc: focus → peek → closed; `⌘/Ctrl+Shift+F` toggles focus.
 - **Vite proxy** — `/api` → `http://localhost:7000` (set in `vite.config.ts`)
 - **EditorPanel auto-save** — debounced 800ms, sends `content_markdown` only. The server derives `content_preview` (plain text, 200 chars) and `checklist_done` / `checklist_total` from the TipTap JSON in `CardService.update_card` (`apps/workspace/services/note_content.py`)
@@ -136,6 +138,11 @@ frontend/src/
 │   ├── card/
 │   │   ├── CardList.tsx
 │   │   └── components/Card.tsx, CardActions.tsx
+│   ├── canvas/
+│   │   ├── CanvasPage.tsx       ← DATA OWNER (canvas card, autosave)
+│   │   ├── components/          ← Whiteboard, ToolBar, StyleBar, CanvasTopBar, DiagramDialog, CardPicker
+│   │   ├── nodes/, edges/       ← React Flow node and edge types
+│   │   └── model, serialize, history, placement, layout (dagre), export
 │   └── editor/
 │       ├── EditorPanel.tsx      ← DATA OWNER (always mounted)
 │       └── components/
@@ -170,6 +177,7 @@ frontend/src/
 /workspaces                      → WorkspaceList
 /workspaces/:workspaceId         → BoardList (that workspace's boards, drag to reorder)
 /workspaces/:workspaceId/boards/:id → BoardView
+/boards/:id/canvas/:cardId        → CanvasPage (a canvas card, personal or workspace board; Back returns to the board)
 ```
 
 ---

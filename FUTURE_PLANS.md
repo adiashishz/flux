@@ -24,7 +24,7 @@ Design reference: the "Flux Redesign" canvas (Board view, Note open, Home, ⌘K 
 - **Phase 4b (done): Dashboard** (was My Boards) at `/dashboard`, from the canvas's "My Boards — dashboard": stat tiles, "Where things stand" status bars per workspace (with a table view), due this week, every board as cards or rows with workspace tabs and sorting. Gaps for later: plan-my-week across boards (the button only opens the chosen board with Ask AI), manual board order on the dashboard (still possible on workspace pages), letting users set a column's status instead of inferring it from its name.
 - **Phase 5 (done):** tags shared across boards (chips on cards, picker in the note, board filter; Ask AI can set them), `[[` note links as live chips with a "Linked from" section (`CardLink`, rebuilt on save), and a `/` slash menu for blocks, links and the due date. Gap: "Ask AI to write" in the slash menu needs an assistant tool that can edit notes safely.
 - **Phase 6a (done): Dialogs & menus**, from the canvas's "Dialogs & menus" board: one dialog shell (16px radius, no footer band, ink primary, Enter submits), New/Edit workspace with a colour (`Workspace.color`, same palette as tags; migration `0010` spread existing workspaces over four colours), one New/Edit board dialog with a "Start with" template (`template: "simple"` creates To do / In progress / Done), red delete confirmations that say what goes with it (boards, columns, workspaces, cards — deletes used to be instant), one ⋯ menu everywhere (Rename F2 · Edit details · Pin · Delete… ⌫) including a hover menu on kanban cards, inline rename in the sidebar, column headers and the board title, pinned boards in the sidebar (`Board.pinned_at`, `GET /api/v1/boards/pinned/`), and toasts (bottom centre; success hides after 5s, errors stay; every failed save now says so, with Retry for network/server errors). Gaps: **move a board to another workspace** (in the design's menu; needs a cross-workspace move in `BoardService`), **undo for deletes** (would need soft delete), and an offline notice (React Query pauses saves while the browser is offline instead of failing them).
-- **Phase 6b (next): Canvas card** — the canvas's "Canvas card — whiteboard" board.
+- **Phase 6b (done): Canvas card**, from the canvas's "Canvas card — whiteboard" board: a second kind of card (`Card.kind` = `note` | `canvas`, migration `0011`) whose whiteboard lives in `Card.canvas` (a versioned React Flow doc, validated in `services/canvas_content.py`) and opens full page at `/boards/:id/canvas/:cardId`. React Flow (`@xyflow/react`) with a tool bar (select, hand, rectangle, ellipse, diamond, arrow, draw, text, sticky, frame, link a card), a style bar (colour, fill, dashed, stroke width, text size), labelled arrows, frames that adopt what's drawn inside them, undo/redo, zoom, a minimap, PNG / SVG export, Notes (the note panel over the canvas) and **Diagram with AI** (`POST /api/v1/ai/diagrams/`, laid out with dagre into a frame, one undo removes it). Canvas labels feed the card preview, search and embeddings; linked cards become backlinks. New card is a split button (Note / Canvas) and the column ⋯ menu has "New canvas". Gaps: **the Image tool** (needs uploads, see `POST /api/v1/uploads/` below), **copy / paste / duplicate** of shapes, **real-time collaboration**, and **assistant tools that edit canvases** (Ask AI can read canvas text through search but not draw).
 
 ---
 
@@ -205,7 +205,7 @@ Extend the TipTap editor in `EditorPanel` with richer content types. The current
 
 **Higher effort — custom nodes:**
 
-- **Drawing / freehand canvas** — embed [Excalidraw](https://excalidraw.com) as a React component mounted inside a custom TipTap node. The drawing serialises to SVG, stored as part of the card content. Good for diagrams and wireframes.
+- **Drawing / freehand canvas** — done differently: a canvas is its own kind of card (phase 6b), not a node inside a note. A small sketch embedded in a note is still open.
 - **Embed blocks** — paste a URL (YouTube, GitHub, tweet) and get a rich preview card rendered as a TipTap node. Requires a backend `/api/v1/unfurl/?url=` endpoint that fetches Open Graph metadata.
 - **File attachments** — not an editor node but surfaced in `EditorPanel` below the editor. Upload PDFs or files via a backend endpoint, listed as download links on the card.
 
@@ -213,7 +213,6 @@ Extend the TipTap editor in `EditorPanel` with richer content types. The current
 - Add extensions one at a time — each is its own PR
 - Toolbar in `TipTapEditor.tsx` grows a button per new extension; keep it icon-only with tooltips to avoid clutter
 - Content is JSON — verify each new extension serialises correctly via `editor.getJSON()` and rehydrates via `editor.commands.setContent(json)` before shipping
-- Excalidraw embed: store SVG in a new `card_drawings` JSON field or as a separate model; do not bloat `content_markdown`
 - Image upload endpoint: `POST /api/v1/uploads/` → returns `{ url }` — store files in `/media/`, served via Django in dev and a CDN/object store in prod
 
 ---
@@ -363,5 +362,4 @@ All planned features at a glance:
 | **Editor — tables** | Render and edit markdown tables in-editor via `@tiptap/extension-table` |
 | **Editor — slash commands** | `/` command palette for inserting blocks (Notion-style) |
 | **Editor — image support** | Inline images via URL paste or file upload to backend `/api/v1/uploads/` |
-| **Editor — drawing** | Excalidraw canvas embedded as a TipTap node; serialises to SVG stored on the card |
 | **Editor — embeds** | Paste a URL → rich preview card (YouTube, GitHub, tweet) via backend unfurl endpoint |
