@@ -304,37 +304,31 @@ Allow users to download their data at the board or card level.
 
 ---
 
-## Desktop / Packaging
+## Desktop roadmap
 
-Ship Flux as a native desktop app (or a one-command launcher) for Linux and Windows — no browser, no manual server setup.
+Flux as an installed, multi-platform app, shipped in phases. Each phase is usable on its own. Details of how the app works are in `docs/desktop-app.md`.
 
-**Two approaches:**
+- **Phase 1 (done): Fedora.** A self-contained Electron app installed as an RPM. Its pieces:
+  - The Django backend bundled with PyInstaller.
+  - SQLite in `~/.local/share/flux`.
+  - Background tasks on threads (no Redis or Celery) and semantic search ranked in numpy (no pgvector).
+  - A per-launch token on 127.0.0.1.
+  - A Settings screen for the AI provider, with the key kept in the system keyring.
+  - A one-time import from the Docker Postgres (`make desktop-import`).
 
-### Option A — Tauri desktop app (full native experience)
-Wrap the Vite/React frontend in a Tauri shell. Tauri spawns the Django backend as a sidecar process on a random local port and serves the frontend as static files. SQLite replaces Postgres (one-line settings change; Django supports it natively).
-
-```
-Tauri shell
-  └── spawns Django (PyInstaller bundle) on a random local port
-  └── serves Vite frontend as static files
-  └── SQLite file in user's app data dir
-       Linux:   ~/.local/share/flux/flux.db
-       Windows: %APPDATA%\flux\flux.db
-```
-
-**Effort:** significant — a few weeks for cross-platform packaging stability.
-**Payoff:** one-click install, offline use, no browser or Docker required.
-
-### Option B — Shell script launcher (low-effort, good-enough)
-A `flux.sh` / `flux.bat` that starts Docker (Postgres), the Django backend, and opens the browser automatically. No packaging, no bundling — just a convenient entry point.
-
-**Effort:** a day or two.
-**Payoff:** "one command to run" UX without touching the stack.
-
-**Implementation notes (when the time comes):**
-- Option A: migrate `DATABASES` setting to SQLite in a new `desktop.py` settings file; use PyInstaller for the Python bundle; Tauri `sidecar` config to manage the Django process lifecycle
-- Option A: CI matrix builds needed: `ubuntu-latest`, `windows-latest` (GitHub Actions)
-- Option B: script lives at repo root — `flux.sh` (bash) + `flux.bat` (Windows batch); checks for Docker and opens `http://localhost:3000` after health-check passes
+  The Docker and dev setup is unchanged.
+- **Phase 2: Windows and Mac.**
+  - The same app built on each OS: a GitHub Actions matrix for Linux, Windows, macOS arm64 and macOS x64, with PyInstaller run on each.
+  - Installers: NSIS on Windows and dmg on Mac, plus an AppImage for other Linux distros.
+  - Signing: Mac notarization with an Apple Developer ID ($99 a year), and Windows code signing (Azure Trusted Signing or a certificate).
+  - Auto-update through electron-updater and GitHub releases; the database is already backed up before each migration.
+  - Check the process handling on Windows (stopping the backend, the port check).
+- **Phase 3: hosted server and accounts.**
+  - A Flux server with logins (see Auth & Sync above), running the current Postgres, pgvector and Celery stack.
+  - The desktop app gets a "connect to a server" option alongside its local data. There's no syncing between the two: you pick where your data lives.
+- **Later, not planned:**
+  - Mobile apps (they'd need phase 3, since a phone can't run the backend; Capacitor could wrap the same React code).
+  - Offline sync between devices.
 
 ---
 
@@ -353,8 +347,7 @@ All planned features at a glance:
 | **Board templates** | Create a board with predefined columns (e.g. "To Do / In Progress / Done") |
 | **Archive** | Soft-delete for boards and cards instead of hard delete |
 | **Renameable app** | Centralise app name in `src/config.ts` so a single change renames the whole app |
-| **Desktop app (Tauri)** | Native Linux/Windows app — Tauri shell + PyInstaller Django sidecar + SQLite |
-| **Launcher script** | `flux.sh` / `flux.bat` that starts Docker + backend and opens the browser in one command |
+| **Desktop app — Windows & Mac** | Phase 2 of the desktop roadmap: CI builds per OS, signing, auto-update (Fedora is done) |
 | **Auth & Sync** | JWT login/register, user-scoped data, hosted backend — access your boards from any device |
 | **Own component library** | Replace all shadcn/ui primitives with hand-rolled Tailwind v4 components; remove all Radix/base-ui dependencies |
 | **Export (JSON & Markdown)** | Download boards or individual cards as JSON (structured backup) or Markdown (human-readable) |
