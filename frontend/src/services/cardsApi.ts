@@ -1,13 +1,16 @@
 import { api } from "./api"
-import type { Backlink, Card, CardDetail, CardRef, PinnedCard, SearchResult } from "@/types"
+import type { Backlink, CanvasDoc, Card, CardDetail, CardKind, CardRef, PinnedCard, SearchResult } from "@/types"
 
-export type CardUpdate = Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "due_date" | "pinned">> & { tag_ids?: string[] }
+export type CardUpdate = Partial<Pick<CardDetail, "title" | "description" | "content_markdown" | "due_date" | "pinned">> & {
+  tag_ids?: string[]
+  canvas?: CanvasDoc
+}
 
 export const getCard = (id: string) =>
   api.get<CardDetail>(`/cards/${id}/`).then(r => r.data)
 
-export const createCard = (columnId: string, title: string) =>
-  api.post<Card>(`/columns/${columnId}/cards/`, { title }).then(r => r.data)
+export const createCard = (columnId: string, title: string, kind: CardKind = "note") =>
+  api.post<Card>(`/columns/${columnId}/cards/`, { title, kind }).then(r => r.data)
 
 export const updateCard = (id: string, data: CardUpdate) =>
   api.patch<CardDetail>(`/cards/${id}/`, data).then(r => r.data)

@@ -1,5 +1,5 @@
 import { useState, useContext } from "react"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Trash2, Workflow } from "lucide-react"
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { useDroppable } from "@dnd-kit/core"
 import { CSS } from "@dnd-kit/utilities"
@@ -11,6 +11,7 @@ import { InlineRenameInput } from "@/components/common/InlineRenameInput"
 import { toast } from "@/store/toast"
 import { useDeleteColumn, useUpdateColumn } from "@/hooks/queries/useBoards"
 import { useCreateCard } from "@/hooks/queries/useCards"
+import { useNewCanvas } from "@/features/canvas/useNewCanvas"
 import { cn } from "@/lib/utils"
 import type { Column as ColumnType, Card } from "@/types"
 
@@ -24,6 +25,7 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
   const { mutate: deleteColumn, isPending: deleting } = useDeleteColumn(boardId)
   const { mutate: updateColumn } = useUpdateColumn(boardId)
   const { mutate: createCard } = useCreateCard(boardId)
+  const newCanvas = useNewCanvas(boardId)
 
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -105,6 +107,7 @@ export function Column({ column, boardId, activeCardId }: ColumnProps) {
           triggerClassName="size-6.5 rounded-md"
           actions={[
             { label: "Rename", icon: <Pencil />, role: "rename", onSelect: () => setEditing(true) },
+            { label: "New canvas", icon: <Workflow />, onSelect: () => newCanvas.create(column.id) },
             {
               label: "Delete…",
               icon: <Trash2 />,

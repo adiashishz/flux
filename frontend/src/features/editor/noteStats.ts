@@ -1,6 +1,7 @@
 export interface JSONNode {
   type?: string
   attrs?: Record<string, unknown>
+  text?: string
   content?: JSONNode[]
 }
 

@@ -52,9 +52,13 @@ export interface Tag {
   color: TagColor
 }
 
+/** A note opens in the note panel; a canvas opens as a whiteboard at /boards/:id/canvas/:cardId. */
+export type CardKind = "note" | "canvas"
+
 export interface Card {
   id: string
   column_id: string
+  kind: CardKind
   title: string
   description?: string
   content_preview: string
@@ -73,6 +77,7 @@ export interface Card {
 /** A pinned card with enough board context to open it from the sidebar. */
 export interface PinnedCard {
   id: string
+  kind: CardKind
   title: string
   due_date: string | null
   column_title: string
@@ -84,7 +89,69 @@ export interface PinnedCard {
 
 export interface CardDetail extends Card {
   content_markdown: string
+  /** The whiteboard of a canvas card; null for notes. */
+  canvas: CanvasDoc | null
   column_title: string
+}
+
+/** Stroke colours a canvas shape or arrow can use. */
+export type CanvasColor = "ink" | "indigo" | "green" | "red" | "violet"
+
+export type CanvasNodeType = "rect" | "ellipse" | "diamond" | "database" | "sticky" | "text" | "frame" | "draw" | "card"
+
+/** What a canvas node keeps in `data`. Each type uses the fields it needs. */
+export interface CanvasNodeData {
+  label?: string
+  sublabel?: string
+  color?: CanvasColor
+  fill?: boolean
+  dashed?: boolean
+  strokeWidth?: number
+  fontSize?: "s" | "m" | "l"
+  /** draw: points in a viewBox of `box` (the stroke's size when drawn); the node scales it. */
+  points?: [number, number][]
+  box?: [number, number]
+  /** card: the linked card. */
+  cardId?: string
+  [key: string]: unknown
+}
+
+export interface CanvasEdgeData {
+  label?: string
+  color?: CanvasColor
+  dashed?: boolean
+  strokeWidth?: number
+  [key: string]: unknown
+}
+
+/** The saved whiteboard (Card.canvas). Nodes and edges are React Flow's, minus their runtime fields. */
+export interface CanvasDoc {
+  version: 1
+  nodes: {
+    id: string
+    type: CanvasNodeType
+    position: { x: number; y: number }
+    width?: number
+    height?: number
+    parentId?: string
+    data: CanvasNodeData
+  }[]
+  edges: {
+    id: string
+    source: string
+    target: string
+    sourceHandle?: string | null
+    targetHandle?: string | null
+    data: CanvasEdgeData
+  }[]
+  viewport?: { x: number; y: number; zoom: number }
+}
+
+/** POST /ai/diagrams/ — shapes and arrows without positions; the canvas lays them out. */
+export interface AiDiagram {
+  title: string
+  nodes: { id: string; label: string; sublabel: string; shape: "rect" | "ellipse" | "diamond" | "database"; color: CanvasColor }[]
+  edges: { source: string; target: string; label: string; dashed: boolean }[]
 }
 
 export interface Column {
@@ -102,6 +169,7 @@ export interface BoardDetail extends Board {
 
 export interface SearchResult {
   id: string
+  kind: CardKind
   title: string
   content_preview: string
   column_id: string
@@ -167,6 +235,7 @@ export interface AiStatus {
 /** A card as Home lists it, with enough board context to open it. */
 export interface HomeCard {
   id: string
+  kind: CardKind
   title: string
   due_date: string | null
   pinned: boolean
@@ -242,6 +311,7 @@ export interface DashboardData {
 /** A card as a link target: enough to show its title and open it. */
 export interface CardRef {
   id: string
+  kind: CardKind
   title: string
   column_title: string
   board_id: string

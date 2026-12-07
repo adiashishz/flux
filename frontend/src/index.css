@@ -52,6 +52,12 @@
   --color-tag-red-bg: #FDECEC;    --color-tag-red-ink: #B42318;
   --color-tag-gray-bg: #F2F2EF;   --color-tag-gray-ink: #5F5E5A;
 
+  /* Canvas cards: the tokens used as classes (bg-sticky, border-frame-border…). The rest are below. */
+  --color-frame: rgba(255, 255, 255, 0.55);
+  --color-frame-border: #E2E1DC;
+  --color-sticky: #FFF4C2;
+  --color-sticky-ink: #4A3B00;
+
   /* shadcn primitive names, mapped onto the palette. Note: shadcn's "accent" is a
      hover background, not the brand colour — use `brand` for that. */
   --color-background: var(--color-bg);
@@ -87,6 +93,20 @@
   --shadow-dialog: 0 24px 60px rgba(28, 28, 26, 0.14), 0 2px 6px rgba(28, 28, 26, 0.05);
   --shadow-menu: 0 16px 40px rgba(28, 28, 26, 0.14), 0 2px 6px rgba(28, 28, 26, 0.05);
   --shadow-toast: 0 12px 32px rgba(28, 28, 26, 0.24);
+}
+
+/* Canvas cards (whiteboard): tokens read with var() only, so they live outside @theme, which Tailwind
+   trims to the variables its classes use. Shape colours: stroke, soft fill and the sublabel ink. */
+:root {
+  --color-canvas-dot: #DCDBD6;
+  --color-edge: #5F5E5A;
+  --color-sticky-shadow: rgba(120, 95, 0, 0.12);
+  --color-sticky-mark: #F5D86A;
+  --color-shape-ink: #1C1C1A;    --color-shape-ink-fill: #F2F2EF;   --color-shape-ink-ink: #5F5E5A;
+  --color-shape-indigo: #3E63DD; --color-shape-indigo-fill: #EEF2FD; --color-shape-indigo-ink: #2F4EB8;
+  --color-shape-green: #2F8F5B;  --color-shape-green-fill: #E9F4EE;  --color-shape-green-ink: #2B7A4B;
+  --color-shape-red: #D92D20;    --color-shape-red-fill: #FDECEC;    --color-shape-red-ink: #B42318;
+  --color-shape-violet: #6B46C1; --color-shape-violet-fill: #F3EEFC; --color-shape-violet-ink: #6B46C1;
 }
 
 :root[data-theme="dark"] {
@@ -131,6 +151,19 @@
   --color-tag-amber-bg: #3A2D1C;  --color-tag-amber-ink: #EBC28A;
   --color-tag-red-bg: #3A1F1F;    --color-tag-red-ink: #F2A3A3;
   --color-tag-gray-bg: #2A2A28;   --color-tag-gray-ink: #C9C8C3;
+  --color-canvas-dot: #343432;
+  --color-edge: #A3A29D;
+  --color-frame: rgba(35, 35, 34, 0.55);
+  --color-frame-border: #3A3A37;
+  --color-sticky: #4A4120;
+  --color-sticky-ink: #F5E7A8;
+  --color-sticky-shadow: rgba(0, 0, 0, 0.35);
+  --color-sticky-mark: #8A7524;
+  --color-shape-ink: #EDEDEA;    --color-shape-ink-fill: #2A2A28;   --color-shape-ink-ink: #A3A29D;
+  --color-shape-indigo: #8DA2F5; --color-shape-indigo-fill: #252C45; --color-shape-indigo-ink: #AFC0FA;
+  --color-shape-green: #7FCB9E;  --color-shape-green-fill: #1F3329;  --color-shape-green-ink: #8ED3AB;
+  --color-shape-red: #F07A72;    --color-shape-red-fill: #3A1F1F;    --color-shape-red-ink: #F2A3A3;
+  --color-shape-violet: #B49AF0; --color-shape-violet-fill: #2F2645; --color-shape-violet-ink: #C6B0F5;
   --color-toast-success: #2F8F5B;
   --color-toast-error: #B42318;
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
@@ -239,3 +272,51 @@
 }
 .tiptap-content hr { border: 0; border-top: 1px solid var(--color-border-subtle); margin: 1.5em 0; }
 .tiptap-content a { color: var(--color-brand-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ── Canvas cards (React Flow) ─────────────────────────────────────────────
+   React Flow's own stylesheet is loaded with the canvas page; these map it onto the palette. */
+.canvas-root .react-flow {
+  --xy-edge-stroke: var(--color-edge);
+  --xy-selection-background-color: color-mix(in srgb, var(--color-brand) 8%, transparent);
+  --xy-selection-border: 1px solid var(--color-brand);
+  --xy-minimap-background-color: var(--color-surface);
+  --xy-resize-background-color: var(--color-brand);
+  background: var(--color-canvas);
+  font-family: var(--font-sans);
+  color: var(--color-text);
+}
+.canvas-root .react-flow__node { cursor: default; }
+.canvas-root .react-flow__node.draggable { cursor: grab; }
+.canvas-panning .react-flow__pane, .canvas-panning .react-flow__node { cursor: grab; }
+/* Selection: a brand outline a little outside the shape, square white handles at the corners. */
+.canvas-selected { outline: 1.5px solid var(--color-brand); outline-offset: 5px; }
+.canvas-root .react-flow__resize-control.handle.canvas-resize-handle {
+  width: 8px; height: 8px; border-radius: 2px;
+  background: var(--color-surface); border: 1.5px solid var(--color-brand);
+}
+.canvas-root .react-flow__resize-control.line.canvas-resize-line { border-color: transparent; }
+/* Frames: only the title and resize handles take the pointer, so their inside behaves like the canvas. */
+.canvas-root .react-flow__node-frame { pointer-events: none !important; }
+.canvas-root .react-flow__node-frame .canvas-frame-title,
+.canvas-root .react-flow__node-frame .react-flow__resize-control { pointer-events: all; }
+/* Connection points: hidden until you hover a shape, always shown with the Arrow tool. */
+.canvas-root .react-flow__handle.canvas-handle {
+  width: 9px; height: 9px; min-width: 0; min-height: 0;
+  background: var(--color-surface); border: 1.5px solid var(--color-brand); border-radius: 50%;
+  opacity: 0; transition: opacity 120ms;
+}
+.canvas-root .react-flow__node:hover .canvas-handle,
+.canvas-tool-arrow .react-flow__handle.canvas-handle,
+.canvas-root .react-flow__handle.connectingfrom,
+.canvas-root .react-flow__handle.connectingto { opacity: 1; }
+.canvas-tool-arrow .react-flow__handle.canvas-handle { width: 11px; height: 11px; }
+.canvas-root .react-flow__edge.selected .react-flow__edge-path { stroke-width: 2px; }
+/* Arrows touching shapes in a frame are lifted to z-index 1000; their labels must stay above the line. */
+.canvas-root .react-flow__edgelabel-renderer { z-index: 1001; }
+.canvas-root .react-flow__minimap {
+  border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(28, 28, 26, 0.05); margin: 16px;
+}
+/* While exporting: no selection, handles or resize controls in the picture. */
+.canvas-exporting .canvas-selected { outline: none; }
+.canvas-exporting .react-flow__handle, .canvas-exporting .react-flow__resize-control { display: none; }

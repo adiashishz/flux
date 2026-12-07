@@ -1,6 +1,10 @@
 import { api } from "./api"
-import type { AiStatus, ChatEvent, ChatTurn, PlanRun, SearchResult } from "@/types"
+import type { AiDiagram, AiStatus, ChatEvent, ChatTurn, PlanRun, SearchResult } from "@/types"
 import { createSSEParser } from "@/utils/sse"
+
+/** One model call; the canvas lays the result out and inserts it (nothing is saved here). */
+export const createDiagram = (body: { prompt: string; card_id?: string }) =>
+  api.post<AiDiagram>(`/ai/diagrams/`, body).then(r => r.data)
 
 export const semanticSearch = (q: string) =>
   api.get<SearchResult[]>(`/ai/search/`, { params: { q } }).then(r => r.data)

@@ -4,6 +4,7 @@ import relativeTime from "@/utils/relativeTime"
 import { previewText } from "@/utils/notePreview"
 import { DueChip } from "./DueChip"
 import { TagChip } from "@/features/tags/TagChip"
+import { CanvasTile } from "@/components/common/CanvasTile"
 import type { Card as CardType } from "@/types"
 
 /** The short description if there is one, else the start of the note. */
@@ -21,7 +22,11 @@ export function CardBody({ card }: { card: CardType }) {
   return (
     <>
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-sm leading-[1.4] font-[550] tracking-[-0.005em] text-text">{card.title}</h3>
+        {card.kind === "canvas" && <CanvasTile size={20} className="mt-px" />}
+        <h3 className="min-w-0 flex-1 text-sm leading-[1.4] font-[550] tracking-[-0.005em] text-text">
+          {card.title}
+          {card.kind === "canvas" && <span className="sr-only"> (canvas)</span>}
+        </h3>
         {card.pinned && (
           <Pin size={13} role="img" aria-label="Pinned" className="mt-0.75 shrink-0 fill-brand text-brand" />
         )}

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { usePageTitle } from "@/hooks/usePageTitle"
-import { Kanban, List, Calendar, Plus, Sparkles } from "lucide-react"
+import { Kanban, List, Calendar, ChevronDown, FileText, Plus, Sparkles, Workflow } from "lucide-react"
 import {
   DndContext,
   DragOverlay,
@@ -23,6 +23,8 @@ import { useBoard, boardKeys, useMoveColumn, useUpdateBoard } from "@/hooks/quer
 import { useCreateCard, useMoveCard } from "@/hooks/queries/useCards"
 import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useNewCanvas } from "@/features/canvas/useNewCanvas"
 import { cn } from "@/utils/cn"
 import { filterCardsByTags } from "@/features/tags/tagLogic"
 import { TagFilterMenu } from "./components/TagFilterMenu"
@@ -69,6 +71,7 @@ export function BoardView() {
   const { mutate: moveCard } = useMoveCard(board?.id ?? "")
   const { mutate: moveColumn } = useMoveColumn(board?.id ?? "")
   const { mutate: createCard } = useCreateCard(board?.id ?? "")
+  const newCanvas = useNewCanvas(board?.id ?? "")
   const { data: workspaces } = useWorkspaces()
   const setAiPanelOpen = useUIStore((s) => s.setAiPanelOpen)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
@@ -344,15 +347,44 @@ export function BoardView() {
         </span>
         <div className="flex-1" />
         <TagFilterMenu tags={boardTags} selected={tagFilter} onChange={setTagFilter} />
-        <button
-          onClick={() => firstColumn && createCard({ columnId: firstColumn.id, title: "New card" })}
-          disabled={!firstColumn}
-          title={firstColumn ? `Add a card to ${firstColumn.title}` : "Add a column first"}
-          className="flex h-7.5 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)] transition-opacity hover:opacity-90 disabled:opacity-40"
-        >
-          <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
-          New card
-        </button>
+        {/* Split button: the main part adds a note, the ▾ offers a note or a canvas. */}
+        <div className="flex h-7.5 items-stretch rounded-lg bg-ink text-on-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)] has-disabled:opacity-40">
+          <button
+            onClick={() => firstColumn && createCard({ columnId: firstColumn.id, title: "New card" })}
+            disabled={!firstColumn}
+            title={firstColumn ? `Add a card to ${firstColumn.title}` : "Add a column first"}
+            className="flex items-center gap-1.5 rounded-l-lg pr-2.5 pl-3 text-[13px] font-medium transition-opacity hover:opacity-90"
+          >
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            New card
+          </button>
+          <span aria-hidden="true" className="my-1.5 w-px bg-on-ink/20" />
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              disabled={!firstColumn}
+              aria-label="More kinds of card"
+              className="grid w-7 place-items-center rounded-r-lg transition-opacity hover:opacity-90"
+            >
+              <ChevronDown size={14} strokeWidth={2.2} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem onClick={() => firstColumn && createCard({ columnId: firstColumn.id, title: "New card" })}>
+                <FileText />
+                <span className="flex flex-col">
+                  Note
+                  <span className="text-xs text-text-3">A card with a written note</span>
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => firstColumn && newCanvas.create(firstColumn.id)}>
+                <Workflow />
+                <span className="flex flex-col">
+                  Canvas
+                  <span className="text-xs text-text-3">A whiteboard for diagrams and sketches</span>
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col overflow-hidden bg-canvas">
