@@ -1,0 +1,31 @@
+appId: app.flux.desktop
+productName: Flux
+copyright: Aditya Ashish
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - build/**/*
+  - resources/icon.png
+  - package.json
+# The PyInstaller bundle (backend/dist/flux-backend), with the built frontend inside it.
+extraResources:
+  - from: ../backend/dist/flux-backend
+    to: backend
+linux:
+  target: rpm
+  maintainer: Aditya Ashish
+  vendor: Aditya Ashish
+  category: Office
+  icon: resources/icon.png
+  executableName: flux
+  synopsis: Boards, notes and canvases
+  desktop:
+    entry:
+      StartupWMClass: Flux
+rpm:
+  # Electron needs these on Fedora; libsecret keeps the AI key in GNOME Keyring.
+  depends:
+    - libsecret
+    - nss
+    - gtk3

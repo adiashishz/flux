@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   Plus,
   Search,
+  Settings,
   Sparkles,
   Sun,
 } from "lucide-react"
@@ -27,6 +28,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { WorkspaceDialog } from "@/features/workspace/components/WorkspaceDialog"
+import { SettingsDialog } from "@/features/settings/SettingsDialog"
+import { isDesktop } from "@/services/desktopApi"
 import { WorkspaceActions } from "@/features/workspace/components/WorkspaceActions"
 import { BoardActions } from "@/features/board/components/BoardActions"
 import { WorkspaceTile } from "@/components/common/WorkspaceTile"
@@ -76,6 +79,7 @@ export function Sidebar() {
 
   const [expanded, setExpanded] = useState<string[]>([])
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [renaming, setRenaming] = useState<Renaming>(null)
 
   // Open the workspace you are inside, so its boards are visible.
@@ -311,6 +315,15 @@ export function Sidebar() {
 
           {/* Footer */}
           <div className="mt-1 border-t border-border pt-2">
+            {isDesktop() && (
+              <button
+                onClick={() => setSettingsOpen(true)}
+                className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text"
+              >
+                <Settings size={15} aria-hidden="true" />
+                <span className="flex-1">Settings</span>
+              </button>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text">
                 <ThemeIcon size={15} aria-hidden="true" />
@@ -332,6 +345,7 @@ export function Sidebar() {
       </aside>
 
       <WorkspaceDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
+      {isDesktop() && <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
     </>
   )
 }

@@ -3,10 +3,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    // The desktop app serves its own files; a service worker would keep an old UI after an update.
+    mode !== 'desktop' &&
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
@@ -30,4 +32,4 @@ export default defineConfig({
     },
   },
   resolve: { alias: { '@': '/src' } },
-})
+}))
