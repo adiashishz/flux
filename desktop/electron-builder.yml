@@ -17,7 +17,8 @@ linux:
   maintainer: Aditya Ashish
   vendor: Aditya Ashish
   category: Office
-  icon: resources/icon.png
+  # One PNG per size (16 to 1024), so the app menu and dock get a sharp icon at each.
+  icon: resources/icons
   executableName: flux
   synopsis: Boards, notes and canvases
   desktop:
