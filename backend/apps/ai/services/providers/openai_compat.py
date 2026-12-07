@@ -77,7 +77,7 @@ class OpenAICompatProvider(Provider):
 
     def _client(self):
         # Local servers ignore the key but the SDK insists on a non empty one.
-        return openai.OpenAI(api_key=self.api_key or "not-needed", base_url=self.base_url, max_retries=2, timeout=60.0)
+        return openai.OpenAI(api_key=self.api_key or "not-needed", base_url=self.base_url, max_retries=self.max_retries, timeout=self.timeout)
 
     def _describe(self, exc):
         who = self.name
@@ -87,7 +87,11 @@ class OpenAICompatProvider(Provider):
         if isinstance(exc, openai.RateLimitError):
             return f"{who} is rate limiting requests (free tiers allow only a few per minute). Try again in a moment.{detail}"
         if isinstance(exc, openai.APIConnectionError):
-            hint = " Is Ollama running and listening on 0.0.0.0?" if who == "ollama" else ""
+            hint = ""
+            if who == "ollama":
+                # From a Docker container Ollama must listen beyond localhost.
+                docker = "host.docker.internal" in (self.base_url or "")
+                hint = " Is Ollama running and listening on 0.0.0.0?" if docker else " Is Ollama running?"
             return f"Could not reach {who} at {self.base_url}.{hint}"
         if isinstance(exc, openai.NotFoundError):
             return f"{who} does not know the model '{self.model}'."

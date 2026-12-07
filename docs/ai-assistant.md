@@ -63,6 +63,10 @@ The assistant is not tied to one vendor. `AI_PROVIDER` picks one of:
 - **No default model** for anything except Anthropic, on purpose: free tiers retire and rename models often, and a stale default fails in a confusing way. `AI_MODEL` says which model to call.
 - **Keys:** a vendor key (`GEMINI_API_KEY` ...) always wins. The generic `AI_API_KEY`, `AI_MODEL` and `AI_BASE_URL` only apply to the provider named in `AI_PROVIDER`, so comparing vendors in the evals never sends one vendor's key to another.
 - `GET /api/v1/ai/status/` reports `{enabled, configured, provider, model, problem}` (never a key). The Ask AI panel uses it to show the model in use, or what is missing, instead of failing on the first message.
+- `POST /api/v1/ai/check/` is the **Test** button in Settings → AI. It sends one short prompt and returns `{ok, provider, model, latency_ms}` or `{ok: false, error}`, and it works with AI switched off.
+  - On a server (Docker, `runserver`) the body is ignored and the configured provider is checked, so an open server can't be used to send keys or requests to other URLs.
+  - In the desktop app (which puts a per-launch token on every request) the body can carry unsaved settings: `{provider, model, base_url, api_key}`. A blank key falls back to the saved one only for the saved provider, like `resolve()`.
+  - Code: `apps/ai/services/provider_check.py`, using `resolve_with()` and `build_provider()` from `providers/__init__.py`.
 - **Architecture:** `apps/ai/services/providers/` has one interface (`stream_turn`, `structured`) and two adapters: `anthropic_provider.py` and `openai_compat.py`. The chat loop, the tools and the planner only see a vendor neutral `TurnResult` and `ToolCall`. To add a vendor with its own protocol, write another adapter. Most vendors only need a preset line in `presets.py`.
 
 ### Free providers: what to know

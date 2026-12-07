@@ -38,6 +38,10 @@ def resolve(name=None, model=None):
     if not model and preset.kind == "anthropic":
         model = settings.ANTHROPIC_MODEL
 
+    return _config(name, preset, base_url, key, model)
+
+
+def _config(name, preset, base_url, key, model):
     problem = None
     if preset.needs_key and not key:
         problem = f"No API key for '{name}'. Set {name.upper()}_API_KEY or AI_API_KEY."
@@ -46,6 +50,17 @@ def resolve(name=None, model=None):
     elif not model:
         problem = f"Set AI_MODEL to a model your '{name}' account can use."
     return ProviderConfig(name, preset.kind, base_url, key, model, problem)
+
+
+def resolve_with(name, model="", base_url="", api_key=""):
+    """resolve() for settings that are not saved yet (Settings → AI → Test). Values given here win;
+    blanks fall back to resolve(), so a saved key is still only reused for AI_PROVIDER."""
+    config = resolve(name, model or None)
+    preset = PRESETS.get(config.name)
+    if preset is None:
+        return config
+    url = (base_url or config.base_url) if preset.kind == "openai" else ""
+    return _config(config.name, preset, url, api_key or config.api_key, config.model)
 
 
 def provider_status(name=None, model=None):
@@ -81,7 +96,10 @@ def use_provider(name=None, model=None):
 def get_provider(name=None, model=None):
     if name is None and model is None and _override.get():
         name, model = _override.get()
-    config = resolve(name, model)
+    return build_provider(resolve(name, model))
+
+
+def build_provider(config):
     if config.problem:
         raise LLMError(config.problem)
     if config.kind == "anthropic":

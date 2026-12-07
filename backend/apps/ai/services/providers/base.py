@@ -36,6 +36,9 @@ class Provider:
 
     name = ""
     model = ""
+    # Per request. The Settings check lowers both so a wrong URL fails fast.
+    timeout = 60.0
+    max_retries = 2
 
     def stream_turn(self, *, system, messages, tools):
         """Yields ("text", str) pieces as they arrive, then exactly one ("turn", TurnResult)."""
