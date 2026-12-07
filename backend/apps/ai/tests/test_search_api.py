@@ -1,4 +1,5 @@
 import pytest
+from django.db import connection
 from rest_framework.test import APIClient
 
 from apps.ai.models import CardEmbedding
@@ -6,6 +7,14 @@ from apps.ai.services import embeddings
 from apps.workspace.tests.factories import CardFactory
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True, params=["pgvector", "numpy"])
+def vector_backend(request, settings):
+    """Every search test runs against both rankers: pgvector (Postgres) and numpy (the desktop app)."""
+    if request.param == "pgvector" and connection.vendor != "postgresql":
+        pytest.skip("pgvector needs Postgres")
+    settings.VECTOR_BACKEND = request.param
 
 
 def unit(*weights):
@@ -65,3 +74,8 @@ def test_an_empty_query_returns_nothing_without_embedding(monkeypatch):
 
     monkeypatch.setattr(embeddings, "embed_query", boom)
     assert APIClient().get("/api/v1/ai/search/", {"q": "  "}).json() == []
+
+
+def test_search_with_no_embeddings_yet_is_empty(query_vector):
+    CardFactory(title="Not embedded")
+    assert APIClient().get("/api/v1/ai/search/", {"q": "anything"}).json() == []

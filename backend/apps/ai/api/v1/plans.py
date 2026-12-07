@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.ai.models import AssistantRun
 from apps.ai.services.providers import is_ready
 from apps.ai.tasks import run_plan_week
+from apps.core.background import enqueue
 from apps.workspace.models import Board
 
 ACTIVE = (AssistantRun.QUEUED, AssistantRun.RUNNING)
@@ -56,7 +57,7 @@ class PlanCreateView(APIView):
             board=board, input={"board_id": str(board.id), "focus": data["focus"].strip()}
         )
         try:
-            run_plan_week.delay(str(run.id))
+            enqueue(run_plan_week, str(run.id))
         except Exception:
             AssistantRun.objects.filter(id=run.id).update(
                 status=AssistantRun.FAILED, error_message="The background queue is not available."

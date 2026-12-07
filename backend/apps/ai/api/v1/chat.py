@@ -1,5 +1,7 @@
 import json
 
+from asgiref.sync import sync_to_async
+from django.core.handlers.asgi import ASGIRequest
 from django.http import StreamingHttpResponse
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -33,6 +35,15 @@ def _sse(events):
         yield f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
 
 
+async def _stream_async(events):
+    """Under ASGI (the desktop app) Django buffers a plain generator to the end, so the chat would arrive
+    all at once. Pull each event in a worker thread instead; WSGI (Docker) streams the generator as is."""
+    done = object()
+    step = sync_to_async(next)
+    while (chunk := await step(events, done)) is not done:
+        yield chunk
+
+
 class ChatView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "ai"
@@ -45,10 +56,10 @@ class ChatView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        response = StreamingHttpResponse(
-            _sse(run_chat(data["messages"], board_id=data.get("board_id"))),
-            content_type="text/event-stream",
-        )
+        stream = _sse(run_chat(data["messages"], board_id=data.get("board_id")))
+        if isinstance(request._request, ASGIRequest):
+            stream = _stream_async(stream)
+        response = StreamingHttpResponse(stream, content_type="text/event-stream")
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
         return response

@@ -108,6 +108,14 @@ CELERY_BROKER_URL = config("REDIS_URL", default="redis://localhost:6380/0")
 CELERY_TASK_ALWAYS_EAGER = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
 CELERY_TASK_IGNORE_RESULT = True
 
+# How background work runs: "celery" (Docker and dev) or "thread" (the desktop app, no Redis).
+BACKGROUND_TASKS = config("BACKGROUND_TASKS", default="celery")
+# Semantic search ranking: "pgvector" in Postgres, or "numpy" in process (the desktop app's SQLite).
+VECTOR_BACKEND = config("VECTOR_BACKEND", default="pgvector")
+# Desktop app only: the per-launch token every request must carry, and the built frontend Django serves.
+DESKTOP_TOKEN = ""
+FRONTEND_DIR = None
+
 # AI features
 AI_EMBEDDINGS_ENABLED = config("AI_EMBEDDINGS_ENABLED", default=True, cast=bool)
 AI_ENABLED = config("AI_ENABLED", default=False, cast=bool)
