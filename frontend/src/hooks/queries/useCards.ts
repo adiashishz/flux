@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as cardsApi from "@/services/cardsApi"
 import { boardKeys } from "./useBoards"
 import { invalidateSummaries } from "./useHome"
-import type { BoardDetail } from "@/types"
+import type { BoardDetail, CardDetail, CardKind } from "@/types"
 
 export const cardKeys = {
   detail: (id: string) => ["cards", id] as const,
@@ -46,8 +46,8 @@ export function useCard(id: string | null) {
 export function useCreateCard(boardId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ columnId, title }: { columnId: string; title: string }) =>
-      cardsApi.createCard(columnId, title),
+    mutationFn: ({ columnId, title, kind }: { columnId: string; title: string; kind?: CardKind }) =>
+      cardsApi.createCard(columnId, title, kind),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
       invalidateSummaries(qc)
@@ -74,6 +74,8 @@ export function useUpdateCard(boardId?: string, { autosave = false }: { autosave
         qc.invalidateQueries({ queryKey: cardKeys.pinned })
       }
       if (boardId) {
+        // The board keeps previews only, not the note or the canvas.
+        const { content_markdown: _note, canvas: _canvas, column_title: _column, ...summary } = updatedCard as CardDetail
         qc.setQueryData<BoardDetail>(boardKeys.detail(boardId), (old) => {
           if (!old) return old
           return {
@@ -81,7 +83,7 @@ export function useUpdateCard(boardId?: string, { autosave = false }: { autosave
             columns: old.columns.map(col => ({
               ...col,
               cards: col.cards.map(c =>
-                c.id === id ? { ...c, ...updatedCard } : c
+                c.id === id ? { ...c, ...summary } : c
               ),
             })),
           }

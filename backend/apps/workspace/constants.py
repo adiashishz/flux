@@ -5,6 +5,10 @@ import re
 COLORS = ("blue", "purple", "green", "amber", "red", "gray")
 COLOR_CHOICES = [(c, c) for c in COLORS]
 
+# A card is a note (TipTap document) or a canvas (whiteboard, Card.canvas). Fixed when the card is created.
+NOTE, CANVAS = "note", "canvas"
+CARD_KIND_CHOICES = [(NOTE, "Note"), (CANVAS, "Canvas")]
+
 # Columns a board starts with when created with the "simple" template.
 SIMPLE_BOARD_COLUMNS = ("To do", "In progress", "Done")
 

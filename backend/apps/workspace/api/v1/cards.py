@@ -29,6 +29,7 @@ class ColumnCardCreateView(APIView):
             column_id=pk,
             title=data["title"],
             description=data.get("description", ""),
+            kind=data.get("kind", "note"),
         )
         return Response(CardSerializer(card).data, status=status.HTTP_201_CREATED)
 
@@ -111,6 +112,7 @@ class SearchView(APIView):
         results = [
             {
                 "id": str(card.id),
+                "kind": card.kind,
                 "title": card.title,
                 "content_preview": card.content_preview,
                 "column_id": str(card.column_id),

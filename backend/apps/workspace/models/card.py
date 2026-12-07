@@ -1,12 +1,17 @@
 from django.db import models
 from apps.core.models import BaseModel
+from apps.workspace.constants import CARD_KIND_CHOICES, NOTE
 
 
 class Card(BaseModel):
     column = models.ForeignKey("workspace.Column", on_delete=models.CASCADE, related_name="cards")
     title = models.CharField(max_length=500)
     description = models.TextField(blank=True, default="")
+    kind = models.CharField(max_length=10, choices=CARD_KIND_CHOICES, default=NOTE)
     content_markdown = models.TextField(blank=True)
+    # Whiteboard document for canvas cards ({"version", "nodes", "edges", "viewport"}); null for notes.
+    # See services/canvas_content.py.
+    canvas = models.JSONField(null=True, blank=True)
     content_preview = models.TextField(blank=True)
     position = models.IntegerField(default=1000)
     due_date = models.DateField(null=True, blank=True)

@@ -1,4 +1,5 @@
 import { useContext } from "react"
+import { useNavigate } from "react-router-dom"
 import { DragDisabledContext } from "@/features/board/dragContext"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
@@ -6,6 +7,7 @@ import { cn } from "@/lib/utils"
 import { useUIStore } from "@/store/ui"
 import { CardBody } from "./CardBody"
 import { CardActions } from "./CardActions"
+import { canvasPath } from "@/hooks/useOpenCard"
 import type { Card as CardType } from "@/types"
 
 interface CardProps {
@@ -18,6 +20,7 @@ export function Card({ card, boardId, isBeingDragged }: CardProps) {
   const setSelectedCard = useUIStore((s) => s.setSelectedCard)
   const openEditor = useUIStore((s) => s.openEditor)
   const selected = useUIStore((s) => s.editorPanelOpen && s.selectedCardId === card.id)
+  const navigate = useNavigate()
 
   const dragDisabled = useContext(DragDisabledContext)
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -26,6 +29,10 @@ export function Card({ card, boardId, isBeingDragged }: CardProps) {
   const style = { transform: CSS.Transform.toString(transform), transition }
 
   function handleClick() {
+    if (card.kind === "canvas") {
+      navigate(canvasPath(boardId, card.id))
+      return
+    }
     setSelectedCard(card.id)
     openEditor()
   }

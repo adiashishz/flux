@@ -19,6 +19,11 @@ export const router = createBrowserRouter([
       { path: "workspaces", element: <WorkspaceList /> },
       { path: "workspaces/:workspaceId", element: <BoardList /> },
       { path: "workspaces/:workspaceId/boards/:id", element: <BoardView /> },
+      // A canvas card's whiteboard. Loaded on demand: React Flow and its friends stay out of the main bundle.
+      {
+        path: "boards/:id/canvas/:cardId",
+        lazy: async () => ({ Component: (await import("@/features/canvas/CanvasPage")).CanvasPage }),
+      },
     ],
   },
 ])

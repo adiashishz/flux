@@ -1,13 +1,15 @@
 from datetime import timedelta
 
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Prefetch, Q
 
 from apps.workspace.constants import DONE_TITLE_REGEX, IN_PROGRESS_TITLE_REGEX, REVIEW_TITLE_REGEX
-from apps.workspace.models import Board
+from apps.workspace.models import Board, Card
 
 
 def get_board_detail(board_id):
-    return Board.objects.prefetch_related("columns__cards__tags").get(id=board_id)
+    # The board shows previews only: notes and canvases are loaded with the card itself.
+    cards = Card.objects.defer("content_markdown", "canvas").prefetch_related("tags")
+    return Board.objects.prefetch_related(Prefetch("columns__cards", queryset=cards)).get(id=board_id)
 
 
 def list_boards():

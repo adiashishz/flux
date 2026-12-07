@@ -7,6 +7,8 @@ import { useSemanticSearch } from "@/hooks/queries/useSemanticSearch"
 import { cn } from "@/lib/utils"
 import { MOD_KEY } from "@/utils/platform"
 import { previewText } from "@/utils/notePreview"
+import { canvasPath } from "@/hooks/useOpenCard"
+import { CanvasTile } from "@/components/common/CanvasTile"
 import { MATCH_LABELS, matchStrength } from "./matchStrength"
 import type { SearchResult } from "@/types"
 
@@ -70,9 +72,13 @@ export function SearchDialog() {
   }
 
   function openResult(result: SearchResult) {
-    navigate(`/boards/${result.board_id}`)
-    setSelectedCard(result.id)
-    openEditor()
+    if (result.kind === "canvas") {
+      navigate(canvasPath(result.board_id, result.id))
+    } else {
+      navigate(`/boards/${result.board_id}`)
+      setSelectedCard(result.id)
+      openEditor()
+    }
     handleOpenChange(false)
   }
 
@@ -161,7 +167,11 @@ export function SearchDialog() {
                   highlight === i && "bg-hover"
                 )}
               >
-                <FileText size={16} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />
+                {result.kind === "canvas" ? (
+                  <CanvasTile size={18} className="mt-px" />
+                ) : (
+                  <FileText size={16} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />
+                )}
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-[550] text-text">{result.title}</span>

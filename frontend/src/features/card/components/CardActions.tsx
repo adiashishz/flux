@@ -6,10 +6,10 @@ import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog"
 import { useDeleteCard, useUpdateCard } from "@/hooks/queries/useCards"
 import { useUIStore } from "@/store/ui"
 import { toast } from "@/store/toast"
-import type { Card } from "@/types"
+import type { Card, CardKind } from "@/types"
 
 interface CardActionsProps {
-  card: Pick<Card, "id" | "title" | "pinned">
+  card: Pick<Card, "id" | "title" | "pinned"> & { kind?: CardKind }
   boardId: string
   /** Adds “Open”; leave out where the note is already open. */
   onOpen?: () => void
@@ -17,6 +17,8 @@ interface CardActionsProps {
   showPin?: boolean
   /** Runs just before the delete request, e.g. to stop the note's autosave. */
   beforeDelete?: () => void
+  /** Runs after the card is gone, e.g. to leave its canvas page. */
+  onDeleted?: () => void
   align?: "start" | "end"
   triggerClassName?: string
 }
@@ -28,6 +30,7 @@ export function CardActions({
   onOpen,
   showPin = true,
   beforeDelete,
+  onDeleted,
   align,
   triggerClassName,
 }: CardActionsProps) {
@@ -63,6 +66,7 @@ export function CardActions({
         const ui = useUIStore.getState()
         if (ui.selectedCardId === card.id) ui.closeEditor()
         toast.success(`Card “${card.title}” deleted`)
+        onDeleted?.()
       },
     })
   }
@@ -80,7 +84,11 @@ export function CardActions({
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
           title={`Delete “${card.title}”?`}
-          description="This deletes the card and its note. Links to it from other notes stop working. This can't be undone."
+          description={
+            card.kind === "canvas"
+              ? "This deletes the canvas and its notes. Links to it from other cards stop working. This can't be undone."
+              : "This deletes the card and its note. Links to it from other notes stop working. This can't be undone."
+          }
           confirmLabel="Delete card"
           onConfirm={handleDelete}
           pending={deleting}

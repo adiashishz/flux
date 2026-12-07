@@ -1,29 +1,42 @@
 import { useCallback } from "react"
 import { useNavigate } from "react-router-dom"
 import { useUIStore } from "@/store/ui"
+import type { CardKind } from "@/types"
 
 interface CardLocation {
   id: string
+  kind?: CardKind
   board_id: string
-  workspace_id: string | null
+  workspace_id?: string | null
 }
 
 export function boardPath(boardId: string, workspaceId: string | null) {
   return workspaceId ? `/workspaces/${workspaceId}/boards/${boardId}` : `/boards/${boardId}`
 }
 
-/** Go to the card's board and open its note — for lists that show cards from many boards. */
+/** A canvas card's whiteboard. One URL for personal and workspace boards; Back reads the workspace from the board. */
+export function canvasPath(boardId: string, cardId: string) {
+  return `/boards/${boardId}/canvas/${cardId}`
+}
+
+/** Open a card from anywhere: a canvas goes to its whiteboard, a note opens on its board. */
 export function useOpenCard() {
   const navigate = useNavigate()
   const setSelectedCard = useUIStore((s) => s.setSelectedCard)
   const openEditor = useUIStore((s) => s.openEditor)
+  const closeEditor = useUIStore((s) => s.closeEditor)
 
   return useCallback(
     (card: CardLocation) => {
-      navigate(boardPath(card.board_id, card.workspace_id))
+      if (card.kind === "canvas") {
+        closeEditor()
+        navigate(canvasPath(card.board_id, card.id))
+        return
+      }
+      navigate(boardPath(card.board_id, card.workspace_id ?? null))
       setSelectedCard(card.id)
       openEditor()
     },
-    [navigate, setSelectedCard, openEditor]
+    [navigate, setSelectedCard, openEditor, closeEditor]
   )
 }

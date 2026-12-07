@@ -4,5 +4,7 @@ import { useMatch } from "react-router-dom"
 export function useCurrentBoardId(): string | undefined {
   const personalBoard = useMatch("/boards/:id")
   const workspaceBoard = useMatch("/workspaces/:workspaceId/boards/:id")
-  return (personalBoard ?? workspaceBoard)?.params.id
+  // A canvas card's page belongs to its board too (the note panel and the board's caches use it).
+  const canvas = useMatch("/boards/:id/canvas/:cardId")
+  return (personalBoard ?? workspaceBoard ?? canvas)?.params.id
 }

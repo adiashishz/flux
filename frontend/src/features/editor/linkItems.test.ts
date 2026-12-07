@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { buildLinkItems } from "./linkItems"
 
 const result = (id: string, title: string) => ({
-  id, title, content_preview: "", column_id: "c", column_title: "To do", board_id: "b", board_title: "Launch",
+  id, kind: "note" as const, title, content_preview: "", column_id: "c", column_title: "To do", board_id: "b", board_title: "Launch",
 })
 
 describe("buildLinkItems", () => {

@@ -41,6 +41,7 @@ def semantic_search(query, limit=None, card_ids=None):
     return [
         {
             "id": str(row.card_id),
+            "kind": row.card.kind,
             "title": row.card.title,
             "content_preview": row.card.content_preview,
             "column_id": str(row.card.column_id),

@@ -6,7 +6,7 @@ import type { HomeCard, HomeSummary } from "@/types"
 const today = new Date(2026, 10, 30, 9, 0)
 
 const card = (title: string, due_date: string | null): HomeCard => ({
-  id: title, title, due_date, pinned: false, checklist_done: 0, checklist_total: 0, updated_at: "",
+  id: title, kind: "note", title, due_date, pinned: false, checklist_done: 0, checklist_total: 0, updated_at: "",
   column_id: "c", column_title: "To do", board_id: "b", board_title: "Board", workspace_id: null,
 })
 

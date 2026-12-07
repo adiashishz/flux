@@ -57,11 +57,49 @@ def doc(*blocks):
     return {"type": "doc", "content": list(blocks)}
 
 
-def card(title, description="", note=None, due=None, pinned=False, age=1 * H, tags=()):
+def card(title, description="", note=None, due=None, pinned=False, age=1 * H, tags=(), canvas=None):
+    """A note card, or a canvas card when `canvas` is given."""
     return {
         "title": title, "description": description, "note": note, "due": due, "pinned": pinned, "age": age,
-        "tags": list(tags),
+        "tags": list(tags), "kind": "canvas" if canvas else "note", "canvas": canvas,
     }
+
+
+# --- Canvas builders (the React Flow doc saved in Card.canvas) ---------------------------------------
+
+def shape(node_id, label, sublabel, x, y, width, height, kind="rect", color="ink", fill=False, dashed=False,
+          parent=None):
+    data = {"label": label, "sublabel": sublabel, "color": color}
+    if fill:
+        data["fill"] = True
+    if dashed:
+        data["dashed"] = True
+    node = {"id": node_id, "type": kind, "position": {"x": x, "y": y}, "width": width, "height": height, "data": data}
+    if parent:
+        node["parentId"] = parent
+    return node
+
+
+def arrow(source, target, sides, label=None, dashed=False):
+    """sides: (source handle, target handle), each top, right, bottom or left."""
+    data = {"label": label} if label else {}
+    if dashed:
+        data |= {"dashed": True, "color": "violet"}
+    return {
+        "id": f"{source}-{target}", "source": source, "target": target,
+        "sourceHandle": sides[0], "targetHandle": sides[1], "data": data,
+    }
+
+
+def linked_card(node_id, title, x, y, parent=None):
+    """A card on the canvas, by title; seed_demo swaps in the card id once it exists."""
+    node = {
+        "id": node_id, "type": "card", "position": {"x": x, "y": y}, "width": 240, "height": 64,
+        "data": {"cardId": None, "demoTitle": title},
+    }
+    if parent:
+        node["parentId"] = parent
+    return node
 
 
 # Tag colours as in the design: Research blue, Launch purple, Copy green, Design amber.
@@ -69,6 +107,59 @@ TAGS = {"Research": "blue", "Launch": "purple", "Copy": "green", "Design": "ambe
 
 
 # --- Notes ------------------------------------------------------------------------------------------
+
+# The canvas card's own note, opened with Notes on the canvas page.
+SYSTEM_ARCHITECTURE_NOTE = doc(
+    h("Why this sketch"),
+    para("How a card save travels from the editor to search. Keep it in step with ",
+         link("Release notes v2.0"), " so the release notes describe what actually ships."),
+    h("Decisions"),
+    ul(
+        "The backend is the single source of truth: the React app never works out positions.",
+        "Redis is the Celery broker only, not a cache.",
+        "Embeddings are queued after commit, so a broker outage never fails a save.",
+        "AI providers sit behind one interface; switching is a setting, not a code change.",
+    ),
+    h("Open questions"),
+    todo(
+        ("Document the SSE event format for the chat stream", True),
+        ("Give embedding its own queue so plans don't wait behind it", False),
+        ("Measure HNSW recall at 10k cards", False),
+    ),
+)
+
+# The "Canvas card — whiteboard" board: how a card save travels through the stack.
+# Shapes sit inside the "Request flow" frame, so their positions are relative to it.
+F = "request-flow"
+SYSTEM_ARCHITECTURE = {
+    "version": 1,
+    "nodes": [
+        {"id": F, "type": "frame", "position": {"x": 0, "y": 0}, "width": 1080, "height": 560,
+         "data": {"label": "Request flow"}},
+        {"id": "embed-note", "type": "sticky", "position": {"x": 40, "y": 48}, "width": 190, "parentId": F,
+         "data": {"label": "Skip re-embedding when the text hash and model haven't changed."}},
+        shape("react", "React app", "Vite · React Query", 40, 240, 180, 64, parent=F),
+        shape("django", "Django API", "APIView per endpoint", 320, 240, 180, 64, parent=F),
+        shape("service", "CardService", "create · move · delete", 600, 122, 170, 56, parent=F),
+        shape("postgres", "PostgreSQL", "pgvector · HNSW", 850, 238, 180, 70, kind="database", color="indigo",
+              fill=True, parent=F),
+        shape("redis", "Redis", "broker only", 600, 390, 170, 56, color="red", fill=True, parent=F),
+        shape("celery", "Celery worker", "embed_card · plans", 850, 412, 180, 64, color="green", fill=True, parent=F),
+        shape("ai", "AI provider", "external · pluggable", 320, 426, 180, 60, color="violet", dashed=True, parent=F),
+        linked_card("release-notes", "Release notes v2.0", 800, 36, parent=F),
+        {"id": "legend", "type": "text", "position": {"x": 40, "y": 510}, "parentId": F,
+         "data": {"label": "Solid = sync · dashed = streamed"}},
+    ],
+    "edges": [
+        arrow("react", "django", ("right", "left"), "REST /api/v1"),
+        arrow("django", "service", ("right", "left")),
+        arrow("service", "postgres", ("right", "top")),
+        arrow("service", "redis", ("bottom", "top"), "post_save → enqueue"),
+        arrow("redis", "celery", ("right", "left")),
+        arrow("celery", "postgres", ("top", "bottom"), "store vector"),
+        arrow("django", "ai", ("bottom", "top"), "SSE chat", dashed=True),
+    ],
+}
 
 LAUNCH_ANNOUNCEMENT = doc(
     h("The angle"),
@@ -244,6 +335,8 @@ WORKSPACES = [
                         card("Beta feedback synthesis", "", BETA_FEEDBACK, due=1, pinned=True, age=1 * H, tags=['Research']),
                         card("Landing page hero", "Two directions in review — calm product shot vs. animated board.",
                              due=3, age=5 * H, tags=['Design']),
+                        card("System architecture v2", "How a card save travels through the stack.",
+                             SYSTEM_ARCHITECTURE_NOTE, age=2 * H, canvas=SYSTEM_ARCHITECTURE),
                     ]),
                     ("Review", [
                         card("Release notes v2.0", "", RELEASE_NOTES, age=30 * M, tags=['Launch']),
