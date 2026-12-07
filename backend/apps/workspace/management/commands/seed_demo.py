@@ -1,3 +1,4 @@
+import copy
 import json
 import uuid
 from datetime import timedelta
@@ -6,6 +7,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from apps.workspace.constants import CANVAS
 from apps.workspace.demo_data import PERSONAL_BOARDS, TAGS, WORKSPACES
 from apps.workspace.models import Board, Card, Tag, Workspace
 from apps.workspace.services.card_service import CardService
@@ -78,7 +80,7 @@ class Command(BaseCommand):
 
     @staticmethod
     def resolve_links(card_ids):
-        """Demo notes link to other demo cards by title; now that they exist, point the links at their ids."""
+        """Demo notes and canvases link to other demo cards by title; now that they exist, point the links at their ids."""
         cards = Card.objects.filter(id__in=card_ids)
         by_title = {card.title: str(card.id) for card in cards}
 
@@ -93,6 +95,14 @@ class Command(BaseCommand):
             note = json.loads(card.content_markdown)
             walk(note)
             CardService.update_card(card.id, content_markdown=json.dumps(note))
+
+        for card in cards.filter(kind=CANVAS):
+            canvas = card.canvas
+            linked = [node["data"] for node in canvas["nodes"] if "demoTitle" in node.get("data", {})]
+            for data in linked:
+                data["cardId"] = by_title.get(data.pop("demoTitle"))
+            if linked:
+                CardService.update_card(card.id, canvas=canvas)
 
     @staticmethod
     def clear():
@@ -116,8 +126,12 @@ class Command(BaseCommand):
         for column_title, cards in spec["columns"]:
             column = ColumnService.create_column(board.id, column_title)
             for item in cards:
-                card = CardService.create_card(column.id, item["title"], description=item["description"])
+                card = CardService.create_card(
+                    column.id, item["title"], description=item["description"], kind=item["kind"]
+                )
                 changes = {}
+                if item["canvas"]:
+                    changes["canvas"] = copy.deepcopy(item["canvas"])
                 if item["note"]:
                     changes["content_markdown"] = json.dumps(item["note"])
                 if item["due"] is not None:

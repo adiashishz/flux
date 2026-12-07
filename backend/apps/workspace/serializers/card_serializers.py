@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from apps.workspace.constants import CARD_KIND_CHOICES
 from apps.workspace.models import Card, Tag
+from apps.workspace.services.canvas_content import validate_canvas
 from apps.workspace.services.note_content import link_snippet
 
 
@@ -20,10 +22,12 @@ class CardSerializer(serializers.ModelSerializer):
     pinned = serializers.BooleanField(required=False)
     tags = TagSerializer(many=True, read_only=True)
     tag_ids = serializers.PrimaryKeyRelatedField(many=True, queryset=Tag.objects.all(), required=False, write_only=True)
+    # Chosen when the card is created (ColumnCardCreateView); the canvas itself only comes with the card detail.
+    kind = serializers.ChoiceField(choices=CARD_KIND_CHOICES, required=False)
 
     class Meta:
         model = Card
-        fields = ["id", "column_id", "title", "description", "content_preview", "position", *CARD_DETAIL_FIELDS, "created_at", "updated_at"]
+        fields = ["id", "column_id", "kind", "title", "description", "content_preview", "position", *CARD_DETAIL_FIELDS, "created_at", "updated_at"]
         read_only_fields = ["id", "column_id", "content_preview", *CARD_DETAIL_READ_ONLY, "created_at", "updated_at"]
 
 
@@ -33,11 +37,12 @@ class CardDetailSerializer(serializers.ModelSerializer):
     pinned = serializers.BooleanField(required=False)
     tags = TagSerializer(many=True, read_only=True)
     tag_ids = serializers.PrimaryKeyRelatedField(many=True, queryset=Tag.objects.all(), required=False, write_only=True)
+    canvas = serializers.JSONField(required=False, allow_null=False, validators=[validate_canvas])
 
     class Meta:
         model = Card
-        fields = ["id", "column_id", "column_title", "title", "description", "content_markdown", "content_preview", "position", *CARD_DETAIL_FIELDS, "created_at", "updated_at"]
-        read_only_fields = ["id", "column_id", "column_title", "content_preview", *CARD_DETAIL_READ_ONLY, "created_at", "updated_at"]
+        fields = ["id", "column_id", "column_title", "kind", "title", "description", "content_markdown", "canvas", "content_preview", "position", *CARD_DETAIL_FIELDS, "created_at", "updated_at"]
+        read_only_fields = ["id", "column_id", "column_title", "kind", "content_preview", *CARD_DETAIL_READ_ONLY, "created_at", "updated_at"]
 
 
 class PinnedCardSerializer(serializers.ModelSerializer):
@@ -48,7 +53,7 @@ class PinnedCardSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Card
-        fields = ["id", "title", "due_date", "column_title", "board_id", "board_title", "workspace_id", "pinned_at"]
+        fields = ["id", "kind", "title", "due_date", "column_title", "board_id", "board_title", "workspace_id", "pinned_at"]
         read_only_fields = fields
 
 
@@ -68,7 +73,7 @@ class CardRefSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Card
-        fields = ["id", "title", "column_title", "board_id", "board_title", "workspace_id"]
+        fields = ["id", "kind", "title", "column_title", "board_id", "board_title", "workspace_id"]
         read_only_fields = fields
 
 

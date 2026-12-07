@@ -16,7 +16,7 @@ class HomeCardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Card
         fields = [
-            "id", "title", "due_date", "pinned", "checklist_done", "checklist_total", "updated_at",
+            "id", "kind", "title", "due_date", "pinned", "checklist_done", "checklist_total", "updated_at",
             "column_id", "column_title", "board_id", "board_title", "workspace_id",
         ]
         read_only_fields = fields

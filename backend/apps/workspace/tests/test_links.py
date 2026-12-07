@@ -91,7 +91,7 @@ class TestEndpoints:
         )
         rows = APIClient().get(f"/api/v1/cards/{target.id}/backlinks/").json()
         assert rows == [{
-            "id": str(source.id), "title": "Release notes v2.0", "column_title": source.column.title,
+            "id": str(source.id), "kind": "note", "title": "Release notes v2.0", "column_title": source.column.title,
             "board_id": str(source.column.board_id), "board_title": source.column.board.title,
             "workspace_id": str(source.column.board.workspace_id),
             "snippet": "The full story is in Write launch announcement.",

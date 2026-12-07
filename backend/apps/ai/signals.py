@@ -10,7 +10,7 @@ from apps.workspace.models import Card
 
 logger = logging.getLogger(__name__)
 
-TEXT_FIELDS = {"title", "description", "content_markdown"}
+TEXT_FIELDS = {"title", "description", "content_markdown", "canvas"}
 
 
 @receiver(post_save, sender=Card)

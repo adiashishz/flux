@@ -3,18 +3,26 @@ import uuid
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
+from apps.workspace.constants import CANVAS, CARD_KIND_CHOICES, NOTE
 from apps.workspace.models import Card, CardLink, Column, Tag
-from apps.workspace.services.note_content import checklist_counts, linked_card_ids, preview_text
+from apps.workspace.services.canvas_content import canvas_card_ids, canvas_to_text, empty_canvas, validate_canvas
+from apps.workspace.services.note_content import PREVIEW_LENGTH, checklist_counts, linked_card_ids, preview_text
 
 
 class CardService:
     POSITION_STEP = 1000
     REBALANCE_THRESHOLD = 10
-    UPDATABLE_FIELDS = ("title", "description", "content_markdown", "position", "due_date", "pinned", "tag_ids")
+    UPDATABLE_FIELDS = (
+        "title", "description", "content_markdown", "canvas", "position", "due_date", "pinned", "tag_ids",
+    )
+    # Fields whose change rebuilds the preview and the links.
+    CONTENT_FIELDS = {"content_markdown", "canvas"}
 
     @staticmethod
     @transaction.atomic
-    def create_card(column_id, title, description=""):
+    def create_card(column_id, title, description="", kind=NOTE):
+        if kind not in dict(CARD_KIND_CHOICES):
+            raise ValidationError({"kind": "Unknown card kind."})
         try:
             column = Column.objects.select_for_update().get(id=column_id)
         except Column.DoesNotExist:
@@ -23,7 +31,14 @@ class CardService:
         last = Card.objects.filter(column=column).order_by("position").last()
         position = (last.position + CardService.POSITION_STEP) if last else CardService.POSITION_STEP
 
-        return Card.objects.create(column=column, title=title, description=description, position=position)
+        return Card.objects.create(
+            column=column,
+            title=title,
+            description=description,
+            position=position,
+            kind=kind,
+            canvas=empty_canvas() if kind == CANVAS else None,
+        )
 
     @staticmethod
     @transaction.atomic
@@ -36,6 +51,11 @@ class CardService:
         unknown = set(fields) - set(CardService.UPDATABLE_FIELDS)
         if unknown:
             raise ValidationError({field: "This field cannot be updated." for field in unknown})
+
+        if "canvas" in fields:
+            if card.kind != CANVAS:
+                raise ValidationError({"canvas": "Only canvas cards have a canvas."})
+            validate_canvas(fields["canvas"])
 
         update_fields = []
         if "tag_ids" in fields:
@@ -58,21 +78,33 @@ class CardService:
         update_fields.extend(fields)
 
         if "content_markdown" in fields:
-            # The note is TipTap JSON: the preview is its plain text, and its checklist feeds the card's n/m.
-            card.content_preview = preview_text(card.content_markdown)
+            # The note is TipTap JSON: its checklist feeds the card's n/m.
             card.checklist_done, card.checklist_total = checklist_counts(card.content_markdown)
-            update_fields += ["content_preview", "checklist_done", "checklist_total"]
+            update_fields += ["checklist_done", "checklist_total"]
+
+        content_changed = bool(CardService.CONTENT_FIELDS & set(fields))
+        if content_changed:
+            card.content_preview = CardService._preview(card)
+            update_fields.append("content_preview")
 
         card.save(update_fields=[*update_fields, "updated_at"])
-        if "content_markdown" in fields:
+        if content_changed:
             CardService._sync_links(card)
         return card
 
     @staticmethod
+    def _preview(card):
+        """The note's words on one line; a canvas with an empty note shows its labels instead."""
+        preview = preview_text(card.content_markdown)
+        if not preview and card.kind == CANVAS:
+            preview = " · ".join(canvas_to_text(card.canvas).splitlines())[:PREVIEW_LENGTH]
+        return preview
+
+    @staticmethod
     def _sync_links(card):
-        """Make CardLink rows match the [[links]] in the note (unknown ids and self-links are ignored)."""
+        """Make CardLink rows match the links in the note and on the canvas (unknown ids and self-links are ignored)."""
         wanted = set()
-        for card_id in linked_card_ids(card.content_markdown):
+        for card_id in [*linked_card_ids(card.content_markdown), *canvas_card_ids(card.canvas)]:
             try:
                 wanted.add(uuid.UUID(card_id))
             except ValueError:

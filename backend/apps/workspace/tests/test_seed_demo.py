@@ -40,3 +40,19 @@ def test_clear_removes_only_the_demo_data():
     call_command("seed_demo", "--clear")
     assert not Workspace.objects.filter(title="Studio").exists()
     assert list(Card.objects.values_list("id", flat=True)) == [mine.id]
+
+
+def test_seed_has_a_canvas_card_linked_to_another_card():
+    call_command("seed_demo")
+    sketch = Card.objects.get(title="System architecture v2")
+    assert sketch.kind == "canvas"
+    assert sketch.column.title == "In progress"
+    # Its note wins the preview over the canvas labels.
+    assert sketch.content_preview.startswith("Why this sketch")
+    assert (sketch.checklist_done, sketch.checklist_total) == (1, 3)
+
+    release_notes = Card.objects.get(title="Release notes v2.0")
+    linked = next(node for node in sketch.canvas["nodes"] if node["type"] == "card")
+    assert linked["data"] == {"cardId": str(release_notes.id)}
+    # Linked from the canvas and from the note: one link.
+    assert list(sketch.links_out.values_list("target_id", flat=True)) == [release_notes.id]
