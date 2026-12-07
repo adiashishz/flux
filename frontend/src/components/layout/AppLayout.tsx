@@ -1,32 +1,37 @@
-import { Outlet } from "react-router-dom"
-import { PanelLeftOpen } from "lucide-react"
+import { useEffect } from "react"
+import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import { Sidebar } from "./Sidebar"
 import { EditorPanel } from "@/features/editor/EditorPanel"
 import { AIPanel } from "@/features/ai/AIPanel"
 import { SearchDialog } from "@/features/search/SearchDialog"
 import { Toaster } from "@/components/common/Toaster"
-import { useUIStore } from "@/store/ui"
 import { useApplyTheme } from "@/hooks/useApplyTheme"
+import { rememberLastBoard } from "@/features/settings/startPage"
 
 export function AppLayout() {
-  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
-  const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   useApplyTheme()
+  const location = useLocation()
+  const navigate = useNavigate()
+
+  // For "Open Flux to: Last board" in Settings.
+  useEffect(() => rememberLastBoard(location.pathname), [location.pathname])
+
+  // Cmd/Ctrl+, opens Settings from anywhere (listed in features/settings/shortcuts.ts).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key === ",") {
+        e.preventDefault()
+        navigate("/settings")
+      }
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [navigate])
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg text-text">
       <Sidebar />
       <div className="relative flex min-w-0 flex-1 flex-col">
-        {!sidebarOpen && (
-          <button
-            onClick={toggleSidebar}
-            aria-label="Expand sidebar"
-            title="Expand sidebar"
-            className="absolute top-2.5 left-3 z-10 grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text"
-          >
-            <PanelLeftOpen size={16} />
-          </button>
-        )}
         <main className="flex-1 overflow-hidden">
           <Outlet />
         </main>

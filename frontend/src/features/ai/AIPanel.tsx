@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react"
+import { Link } from "react-router-dom"
 import { CalendarDays, RotateCcw, Sparkles, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useUIStore } from "@/store/ui"
+import { isDesktop } from "@/services/desktopApi"
 import { useAssistantChat } from "@/hooks/useAssistantChat"
 import { usePlanWeek } from "@/hooks/usePlanWeek"
 import { useAiStatus } from "@/hooks/queries/useAiStatus"
@@ -35,7 +37,7 @@ export function AIPanel() {
   const { data: board } = useBoard(boardId ?? "")
   const endRef = useRef<HTMLDivElement>(null)
 
-  // Cmd/Ctrl+J toggles the panel from anywhere.
+  // Cmd/Ctrl+J toggles the panel from anywhere (listed in features/settings/shortcuts.ts).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "j") {
@@ -151,7 +153,11 @@ export function AIPanel() {
 
         {problem && (
           <p className="mx-3.5 mb-1 rounded-lg border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-ink">
-            {problem} See docs/ai-assistant.md.
+            {/* The desktop app sets AI up in Settings; the server's message talks about environment variables. */}
+            {isDesktop() ? "AI is off or not set up yet." : problem}{" "}
+            <Link to="/settings?tab=ai" className="font-medium underline underline-offset-2">
+              Open AI settings
+            </Link>
           </p>
         )}
         <ChatInput

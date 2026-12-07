@@ -249,6 +249,8 @@ Replace all shadcn/ui primitives with hand-rolled components that match Flux's e
 
 Allow users to download their data at the board or card level.
 
+**Where:** an "Export…" button next to "Open folder" in Settings → General → Your data (drawn in the design artifact, left out of the first Settings page), plus per-board and per-card actions.
+
 **Scope:**
 - **Board export** — entire board (all columns + cards + card content) as a single file
 - **Card export** — individual card (title, description, content) as a single file

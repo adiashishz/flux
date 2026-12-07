@@ -34,6 +34,7 @@ interface UIState {
   closeEditor: () => void
   setEditorMode: (mode: EditorMode) => void
   toggleSidebar: () => void
+  setSidebarOpen: (open: boolean) => void
   setSearchOpen: (open: boolean) => void
   setAiPanelOpen: (open: boolean) => void
   askAi: (prompt: string) => void
@@ -41,6 +42,11 @@ interface UIState {
   setDragging: (dragging: boolean) => void
   setTheme: (theme: ThemePreference) => void
 }
+
+/** How many times a card has been opened. Not state (nothing renders from it): the note panel reads it to
+ *  tell a click that opened a card, which keeps the panel, from a click elsewhere, which closes it. */
+let editorOpens = 0
+export const editorOpenCount = () => editorOpens
 
 export const useUIStore = create<UIState>((set) => ({
   selectedCardId: null,
@@ -53,10 +59,14 @@ export const useUIStore = create<UIState>((set) => ({
   isDragging: false,
   theme: readTheme(),
   setSelectedCard: (id) => set({ selectedCardId: id }),
-  openEditor: () => set({ editorPanelOpen: true, aiPanelOpen: false }),
+  openEditor: () => {
+    editorOpens += 1
+    set({ editorPanelOpen: true, aiPanelOpen: false })
+  },
   closeEditor: () => set({ editorPanelOpen: false, selectedCardId: null, editorMode: "peek" }),
   setEditorMode: (mode) => set({ editorMode: mode }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  setSidebarOpen: (open) => set({ sidebarOpen: open }),
   setSearchOpen: (open) => set({ searchOpen: open }),
   setAiPanelOpen: (open) =>
     set(open ? { aiPanelOpen: true, editorPanelOpen: false, editorMode: "peek" } : { aiPanelOpen: false }),

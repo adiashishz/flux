@@ -38,16 +38,25 @@ The page itself never sees the token. Links to other sites open in your browser.
 | Embedding model (downloaded on first use, about 65 MB) | `~/.local/share/flux/models/` |
 | Logs | `~/.local/share/flux/logs/backend.log` (Django), `backend-output.log` (process output) |
 | Settings, window size | `~/.config/Flux/settings.json` |
+| Start at login (when on) | `~/.config/autostart/flux.desktop` |
 | AI API key | in `settings.json`, encrypted with Electron `safeStorage` (GNOME Keyring / KWallet through libsecret) |
 | The app | `/opt/Flux/`, started by `/usr/bin/flux` |
 
 `~/.local/share` follows `XDG_DATA_HOME` if it's set.
 
+## Settings
+**Settings** sits at the bottom of the sidebar, or press `Ctrl+,` anywhere. The web app has the same page without the desktop-only parts.
+- **General:** theme, "Open Flux to" (Home or the last board), **Start when I log in**, and the data folder.
+  - Start at login writes `~/.config/autostart/flux.desktop`, which runs `/opt/Flux/flux --minimized`, so Flux starts minimized. It only works in the installed app; `make desktop-dev` shows it disabled.
+- **AI:**
+  - Pick the provider and model and paste the key. **Test** makes one short call with what's on screen, saved or not (`POST /api/v1/ai/check/`).
+  - **Save** restarts the backend with the new settings (about 2 seconds). Leaving the page with unsaved changes asks first.
+  - **Ollama** defaults to `http://localhost:11434/v1`.
+  - If there's no system keyring, the page says the key has only light protection.
+- **Shortcuts:** every key, from `frontend/src/features/settings/shortcuts.ts`.
+- **About:** the version, and buttons that open the data and logs folders.
+
 ## AI
-Open **Settings** at the bottom of the sidebar. It only shows in the desktop app.
-- Pick the provider and model and paste the key. Saving restarts the backend with the new settings (about 2 seconds).
-- **Ollama** defaults to `http://localhost:11434/v1`.
-- If there's no system keyring, the dialog says the key has only light protection.
 
 Search embeddings run locally with fastembed whether or not AI is on. The model downloads the first time a card is saved; until then, keyword search still works.
 

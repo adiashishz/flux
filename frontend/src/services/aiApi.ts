@@ -1,10 +1,14 @@
 import { api } from "./api"
-import type { AiDiagram, AiStatus, ChatEvent, ChatTurn, PlanRun, SearchResult } from "@/types"
+import type { AiCheckRequest, AiCheckResult, AiDiagram, AiStatus, ChatEvent, ChatTurn, PlanRun, SearchResult } from "@/types"
 import { createSSEParser } from "@/utils/sse"
 
 /** One model call; the canvas lays the result out and inserts it (nothing is saved here). */
 export const createDiagram = (body: { prompt: string; card_id?: string }) =>
   api.post<AiDiagram>(`/ai/diagrams/`, body).then(r => r.data)
+
+/** One short model call. Only the desktop app's body is used; elsewhere the configured provider is checked. */
+export const checkProvider = (body?: AiCheckRequest) =>
+  api.post<AiCheckResult>(`/ai/check/`, body ?? {}).then(r => r.data)
 
 export const semanticSearch = (q: string) =>
   api.get<SearchResult[]>(`/ai/search/`, { params: { q } }).then(r => r.data)

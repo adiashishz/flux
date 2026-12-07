@@ -5,17 +5,22 @@ import { BoardView } from "@/features/board/BoardView"
 import { WorkspaceList } from "@/features/workspace/WorkspaceList"
 import { HomePage } from "@/features/home/HomePage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
+import { SettingsPage } from "@/features/settings/SettingsPage"
+import { startPageLoader } from "@/features/settings/startPage"
 
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppLayout />,
+    // Settings → General → "Open Flux to: Last board" (first load only).
+    loader: startPageLoader,
     children: [
       { index: true, element: <HomePage /> },
       { path: "dashboard", element: <DashboardPage /> },
       // The old personal board list is part of the Dashboard now.
       { path: "boards", element: <Navigate to="/dashboard" replace /> },
       { path: "boards/:id", element: <BoardView /> },
+      { path: "settings", element: <SettingsPage /> },
       { path: "workspaces", element: <WorkspaceList /> },
       { path: "workspaces/:workspaceId", element: <BoardList /> },
       { path: "workspaces/:workspaceId/boards/:id", element: <BoardView /> },

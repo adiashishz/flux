@@ -25,7 +25,6 @@ import { useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useNewCanvas } from "@/features/canvas/useNewCanvas"
-import { cn } from "@/utils/cn"
 import { filterCardsByTags } from "@/features/tags/tagLogic"
 import { TagFilterMenu } from "./components/TagFilterMenu"
 import { BoardActions } from "./components/BoardActions"
@@ -74,7 +73,6 @@ export function BoardView() {
   const newCanvas = useNewCanvas(board?.id ?? "")
   const { data: workspaces } = useWorkspaces()
   const setAiPanelOpen = useUIStore((s) => s.setAiPanelOpen)
-  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   // Leave room at the end of the board so the last columns can scroll out from under the floating note.
   const notePeekOpen = useUIStore((s) => s.editorPanelOpen && s.editorMode === "peek")
 
@@ -263,7 +261,7 @@ export function BoardView() {
   return (
     <div className="flex h-full flex-col bg-bg">
       {/* Top bar */}
-      <div className={cn("flex h-12 shrink-0 items-center gap-3 pr-5", sidebarOpen ? "pl-5" : "pl-14")}>
+      <div className="flex h-12 shrink-0 items-center gap-3 px-5">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 text-[13.5px] text-text-3">
           {board.workspace_id ? (
             <Link to={`/workspaces/${board.workspace_id}`} className="truncate hover:text-text">

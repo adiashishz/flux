@@ -6,4 +6,7 @@ contextBridge.exposeInMainWorld("fluxDesktop", {
   getAiSettings: () => ipcRenderer.invoke("flux:get-ai"),
   saveAiSettings: (update: unknown) => ipcRenderer.invoke("flux:save-ai", update),
   openDataFolder: () => ipcRenderer.invoke("flux:open-data"),
+  openLogsFolder: () => ipcRenderer.invoke("flux:open-logs"),
+  getAutostart: () => ipcRenderer.invoke("flux:get-autostart"),
+  setAutostart: (enabled: boolean) => ipcRenderer.invoke("flux:set-autostart", enabled),
 })

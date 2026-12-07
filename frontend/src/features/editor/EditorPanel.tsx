@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useUIStore } from "@/store/ui"
+import { editorOpenCount, useUIStore } from "@/store/ui"
 import {
   useBacklinks,
   useCard,
@@ -39,6 +39,9 @@ import { checklistStats, linkedCardIds, parseNoteJSON, readingMinutes, wordCount
 import type { Backlink, BoardDetail, CardDetail } from "@/types"
 
 const SAVE_DELAY_MS = 800
+/** Portalled things a click outside the panel can land in without closing it: menus, dialogs, toasts, the [[ and / menus. */
+const OUTSIDE_CLICK_IGNORED =
+  '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [aria-live], [data-note-popup]'
 
 /**
  * The card's note. Always mounted in AppLayout (hard rule 4); it floats over the board in
@@ -223,7 +226,38 @@ export function EditorPanel() {
     })
   }
 
-  // Esc: focus → peek → closed. Cmd/Ctrl+Shift+F toggles focus mode.
+  // Peek: a click outside the panel closes it, as Esc does. Not when the click opened a card (that card
+  // shows instead), landed in a menu or dialog (portalled outside the panel), or ended a drag.
+  const panelRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!open || focus) return
+    let press: { x: number; y: number; opens: number } | null = null
+    function onPointerDown(e: PointerEvent) {
+      press = { x: e.clientX, y: e.clientY, opens: editorOpenCount() }
+    }
+    function onClick(e: MouseEvent) {
+      const start = press
+      press = null
+      if (!start || e.button !== 0) return
+      const target = e.target
+      // A menu item that closed its menu is gone from the page by now.
+      if (!(target instanceof Element) || !target.isConnected) return
+      if (panelRef.current?.contains(target) || target.closest(OUTSIDE_CLICK_IGNORED)) return
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5 || editorOpenCount() !== start.opens) return
+      const state = useUIStore.getState()
+      if (state.editorPanelOpen && state.editorMode === "peek" && !state.isDragging) state.closeEditor()
+    }
+    // Capture: the press is seen before anything handles it. Bubble on document: the click is checked
+    // after React (which listens on the root) has run the handlers that might open a card.
+    document.addEventListener("pointerdown", onPointerDown, true)
+    document.addEventListener("click", onClick)
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true)
+      document.removeEventListener("click", onClick)
+    }
+  }, [open, focus])
+
+  // Esc: focus → peek → closed. Cmd/Ctrl+Shift+F toggles focus mode. (Listed in features/settings/shortcuts.ts.)
   useEffect(() => {
     if (!open) return
     function onKeyDown(e: KeyboardEvent) {
@@ -254,6 +288,7 @@ export function EditorPanel() {
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Card note"
       aria-hidden={!open}
       inert={!open}
