@@ -1,6 +1,7 @@
 COMPOSE = docker compose -f docker/docker-compose.yml --env-file docker/.env
 
-.PHONY: up down dev backend-start worker test eval seed seed-clear logs shell makemigrations migrate
+.PHONY: up down dev backend-start worker test test-sqlite eval seed seed-clear logs shell makemigrations migrate \
+	desktop desktop-install desktop-dev desktop-import
 
 ## Start everything (builds if needed, migrations run automatically)
 up:
@@ -21,6 +22,10 @@ worker:
 ## Run the backend test suite (requires make dev first)
 test:
 	cd backend && uv run pytest
+
+## Run the backend tests on SQLite, the desktop app's database
+test-sqlite:
+	cd backend && uv run pytest --ds=config.settings.test_sqlite -p no:cacheprovider
 
 ## Load demo workspaces, boards and cards (re-run to reset them; your own boards are untouched)
 seed:
@@ -54,3 +59,28 @@ makemigrations:
 ## Apply migrations (containers must be up)
 migrate:
 	$(COMPOSE) exec backend python manage.py migrate
+
+# --- Desktop app (see docs/desktop-app.md) --------------------------------------------------------
+
+PG_URL ?= postgres://flux:flux@localhost:5434/flux
+
+## Build the desktop app: frontend, bundled backend, then the RPM in desktop/dist/
+desktop:
+	cd frontend && pnpm install --frozen-lockfile && pnpm build --mode desktop
+	cd backend && uv sync --group desktop && uv run --group desktop pyinstaller --noconfirm flux-backend.spec
+	cd desktop && pnpm install --frozen-lockfile && pnpm build
+
+## Install (or update) the newest built RPM; the same version again is reinstalled
+desktop-install:
+	@pkg=$$(ls -t desktop/dist/flux-desktop-*.x86_64.rpm | head -1); \
+	if [ "$$(rpm -q --qf '%{VERSION}' flux-desktop 2>/dev/null)" = "$$(rpm -qp --qf '%{VERSION}' $$pkg)" ]; then \
+		sudo dnf reinstall -y ./$$pkg; else sudo dnf install -y ./$$pkg; fi
+
+## Run the desktop shell against the backend in the repo (no PyInstaller); builds the frontend first
+desktop-dev:
+	cd frontend && pnpm build --mode desktop
+	cd desktop && pnpm dev
+
+## Copy the boards from the Docker Postgres into the desktop app (make dev first; quit Flux first)
+desktop-import:
+	cd backend && uv run python desktop_main.py manage import_postgres --from $(PG_URL) $(ARGS)

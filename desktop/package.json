@@ -1,0 +1,22 @@
+{
+  "name": "flux-desktop",
+  "productName": "Flux",
+  "version": "0.1.1",
+  "private": true,
+  "description": "Flux, a workspace for boards, notes and canvases",
+  "author": "Aditya Ashish",
+  "homepage": "https://github.com/adiashishz/flux",
+  "license": "UNLICENSED",
+  "main": "build/main.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "dev": "pnpm compile && electron .",
+    "build": "pnpm compile && electron-builder --linux rpm"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "typescript": "^5.9.0"
+  }
+}

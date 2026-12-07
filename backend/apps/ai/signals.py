@@ -6,6 +6,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from apps.ai.tasks import embed_card
+from apps.core.background import enqueue
 from apps.workspace.models import Card
 
 logger = logging.getLogger(__name__)
@@ -22,4 +23,4 @@ def enqueue_embedding(sender, instance, update_fields, **kwargs):
 
     card_id = str(instance.id)
     # robust=True: a down broker is logged and never fails the card save
-    transaction.on_commit(lambda: embed_card.delay(card_id), robust=True)
+    transaction.on_commit(lambda: enqueue(embed_card, card_id), robust=True)

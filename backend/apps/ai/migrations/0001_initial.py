@@ -7,6 +7,19 @@ import pgvector.django.vector
 from django.db import migrations, models
 
 
+class AddIndexOnPostgres(migrations.AddIndex):
+    """The HNSW index is pgvector's. The desktop app's SQLite keeps the same model state without it
+    (search ranks in numpy there, see apps/ai/services/vector_index.py)."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor == "postgresql":
+            super().database_forwards(app_label, schema_editor, from_state, to_state)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor == "postgresql":
+            super().database_backwards(app_label, schema_editor, from_state, to_state)
+
+
 class Migration(migrations.Migration):
 
     initial = True
@@ -26,8 +39,9 @@ class Migration(migrations.Migration):
                 ('model_name', models.CharField(max_length=100)),
                 ('updated_at', models.DateTimeField(auto_now=True)),
             ],
-            options={
-                'indexes': [pgvector.django.indexes.HnswIndex(ef_construction=64, fields=['embedding'], m=16, name='card_embedding_hnsw_idx', opclasses=['vector_cosine_ops'])],
-            },
+        ),
+        AddIndexOnPostgres(
+            model_name='cardembedding',
+            index=pgvector.django.indexes.HnswIndex(ef_construction=64, fields=['embedding'], m=16, name='card_embedding_hnsw_idx', opclasses=['vector_cosine_ops']),
         ),
     ]

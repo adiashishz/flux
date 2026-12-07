@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Inter ships with the app (no Google Fonts request), so the desktop app looks the same offline. */
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
 /* Dark mode follows the data-theme attribute set on <html> (see useApplyTheme). */
@@ -78,7 +79,7 @@
   --color-ring: var(--color-brand);
   --color-destructive: var(--color-danger);
 
-  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
   --font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
   --radius-sm: 4px;
   --radius-md: 8px;
