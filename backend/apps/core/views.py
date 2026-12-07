@@ -3,7 +3,7 @@ from django.http import Http404, HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-VERSION = "0.1.2"  # keep in step with desktop/package.json
+VERSION = "0.1.4"  # keep in step with desktop/package.json
 
 
 class HealthView(APIView):

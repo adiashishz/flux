@@ -1,7 +1,7 @@
 {
   "name": "flux-desktop",
   "productName": "Flux",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "description": "Flux, a workspace for boards, notes and canvases",
   "author": "Aditya Ashish",
