@@ -19,7 +19,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 5. **No ViewSets** — each endpoint is a separate `APIView` subclass
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
-8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `CanvasPage`, `Sidebar`, `EditorPanel`, `SearchDialog`, `AIPanel` and `SettingsDialog` (desktop only, over IPC) fetch data; all other components receive props
+8. **Top-down data flow** — only `HomePage`, `DashboardPage`, `WorkspaceList`, `BoardList` (workspace pages), `BoardView`, `CanvasPage`, `Sidebar`, `EditorPanel`, `SearchDialog`, `AIPanel` and `SettingsPage` (the desktop parts over IPC) fetch data; all other components receive props
 9. **Zustand for UI state only** — `selectedCardId`, `editorPanelOpen`, `editorMode` (`peek` | `focus`), `sidebarOpen`, `searchOpen`, `aiPanelOpen`, `aiPendingPrompt` (search → Ask AI hand-off), `isDragging`, `theme` (`system` | `light` | `dark`, kept in localStorage). All data comes from the API. Toasts have their own small store, `store/toast.ts` (`toast.success` / `toast.error`).
 10. **3-layer API pattern** — `services/api.ts` → `services/*Api.ts` → `hooks/queries/use*.ts`. No business logic in hooks or services.
 
@@ -103,7 +103,7 @@ make test-sqlite         # backend tests on SQLite, the desktop database
 - **Desktop app:** `config.settings.desktop` (SQLite in `~/.local/share/flux`, `BACKGROUND_TASKS = "thread"`, `VECTOR_BACKEND = "numpy"`, `DesktopTokenMiddleware`, Django serves `frontend/dist`). Entry point `backend/desktop_main.py`, served by uvicorn (ASGI). Queue background work with `apps.core.background.enqueue(task, …)`, never `task.delay()`. Anything Postgres-only needs a SQLite path too; `make test-sqlite` must stay green. Modules Django loads by name may need a hidden import in `backend/flux-backend.spec`.
 - **Service layer:** card create, update, and delete live in `CardService` (not in the views), so the HTTP API and the AI tools share one code path
 - **`apps/ai`:** `CardEmbedding` (pgvector, HNSW cosine index), `GET /api/v1/ai/search/?q=`, Celery task `embed_card` queued after commit by a `post_save` signal. Embeddings are skipped when the text hash and model are unchanged. A broker outage is logged and never fails a card save.
-- **Assistant:** `POST /api/v1/ai/chat/` streams SSE from a tool-use loop (`apps/ai/services/chat.py`, tools in `apps/ai/tools.py`). Off unless `AI_ENABLED=true` and a provider is configured (`AI_PROVIDER`: anthropic, gemini, groq, openrouter, mistral, ollama, openai_compatible; model vendors sit behind `apps/ai/services/providers/`). Also `POST /api/v1/ai/plans/` (plan my week as a Celery job) and `manage.py run_evals` (`make eval`). See `docs/ai-assistant.md`.
+- **Assistant:** `POST /api/v1/ai/chat/` streams SSE from a tool-use loop (`apps/ai/services/chat.py`, tools in `apps/ai/tools.py`). Off unless `AI_ENABLED=true` and a provider is configured (`AI_PROVIDER`: anthropic, gemini, groq, openrouter, mistral, ollama, openai_compatible; model vendors sit behind `apps/ai/services/providers/`). `POST /api/v1/ai/check/` is Settings → AI → Test (one short call, reports the latency; only the desktop app may send unsaved settings). Also `POST /api/v1/ai/plans/` (plan my week as a Celery job) and `manage.py run_evals` (`make eval`). See `docs/ai-assistant.md`.
 - **Tests:** `uv run pytest` (pytest-django + factory_boy). `AI_EMBEDDINGS_ENABLED` is forced off in `conftest.py`. Frontend: `pnpm test` (vitest) for the SSE parser, chat reducer and the canvas helpers (history, serialize, layout, placement, export).
 - **Env examples:** `backend/.env.example` and `docker/.env.example`. Copy to `.env` locally.
 
@@ -117,8 +117,10 @@ make test-sqlite         # backend tests on SQLite, the desktop database
 - **Tailwind v4** — no `tailwind.config.js`, all tokens in `src/index.css` `@theme {}` block. Tailwind only emits an `@theme` variable when a utility uses it, so tokens read only through `var()` (the canvas shape colours) go in the plain `:root {}` block next to it
 - **Colour tokens only** — use semantic classes (`bg-bg`, `bg-surface`, `bg-sidebar`, `bg-canvas`, `border-border`, `bg-hover`, `text-text` / `text-text-2` / `text-text-3`, `bg-brand` / `text-brand-ink` / `bg-brand-soft`, `bg-ink` + `text-on-ink` for primary buttons). Never hard-code hex or `slate-*` / `teal-*`. Dark values live under `:root[data-theme="dark"]`; the `dark:` variant keys off `data-theme` (set by `useApplyTheme` and a pre-paint script in `index.html`). shadcn's `accent` token means hover background — the brand colour is `brand`.
 - **Dialogs, menus, toasts** — every modal uses `ui/dialog` (or `ui/alert-dialog` for confirmations) with the pieces in `components/common/` (`dialogParts`, `ConfirmDeleteDialog`, `ActionsMenu` for ⋯ menus with F2 / ⌫, `InlineRenameInput`, `WorkspaceTile`, `ColorSwatches`, `Toaster`). Every delete goes through `ConfirmDeleteDialog`. Failed mutations toast globally from the `MutationCache` in `app/providers.tsx`; set `meta: { silentError: true }` when a mutation shows its own error, `noRetry` when re-sending would be unsafe. Dialogs and menus rendered inside a clickable or draggable row go in an `EventBoundary`: portalled React events still bubble to the row. Never stop Escape from propagating — base-ui closes popups from a document listener.
+- **Settings** — `/settings` (`features/settings/`), tabs General / AI / Shortcuts / About in the URL (`?tab=ai`); `⌘/Ctrl+,` opens it (`AppLayout`). Web and desktop share it; the AI form, start at login and the file paths only show in the desktop app (`isDesktop()`). "Open Flux to: Last board" is a loader on the root route (`startPage.ts`, first load only). A new keyboard shortcut also goes in `features/settings/shortcuts.ts`. `ui/tabs` and `ui/switch` are the base-ui primitives. The logo is `components/layout/FluxMark.tsx` (the "Lift" mark; its dot is `--color-mark-dot`).
 - **Canvas** — `features/canvas/` on React Flow (`@xyflow/react` v13: `onNodesChange` gets a changeset, use `changes.applyTo(nodes)`). Undo/redo keeps whole-canvas snapshots committed when an edit finishes, not on every pointer move. Autosave is 800ms like notes and sends `canvas` only. Open cards with `useOpenCard` (canvas cards go to their URL). Keyboard handlers in nodes stop propagation for every key but Escape.
-- **Note panel** — `EditorPanel` floats over the board in `peek` mode (no scrim, board stays draggable) and fills the window in `focus` mode. Esc: focus → peek → closed; `⌘/Ctrl+Shift+F` toggles focus.
+- **Note panel** — `EditorPanel` floats over the board in `peek` mode (no scrim, board stays draggable) and fills the window in `focus` mode. Esc: focus → peek → closed; `⌘/Ctrl+Shift+F` toggles focus. In peek, a click outside the panel closes it, unless the click opened a card (counted by `editorOpenCount()` in `store/ui.ts`, so call `openEditor()` whenever a card opens), landed in a menu, dialog or toast, or ended a drag.
+- **Sidebar** — collapsed, it's an icon rail (Search, Dashboard, Home, Ask AI, Settings, at the same heights as the full sidebar's rows). Resting the pointer on the rail slides the full sidebar out over the page; it slides back when the pointer leaves, unless a menu, dialog or rename started from it is open.
 - **Vite proxy** — `/api` → `http://localhost:7000` (set in `vite.config.ts`)
 - **EditorPanel auto-save** — debounced 800ms, sends `content_markdown` only. The server derives `content_preview` (plain text, 200 chars) and `checklist_done` / `checklist_total` from the TipTap JSON in `CardService.update_card` (`apps/workspace/services/note_content.py`)
 - **Editor content format** — stored as **TipTap JSON** (`editor.getJSON()` serialised to string) in the `content_markdown` DB field. The field name is legacy; the value is always JSON now. Loading: tries `JSON.parse` first (new format), falls back to `@tiptap/markdown` `manager.parse()` for older markdown content. Do **not** switch back to markdown storage — JSON preserves all structure (empty list items, blank paragraphs) that markdown cannot round-trip.
@@ -153,9 +155,13 @@ frontend/src/
 │   │   ├── components/          ← Whiteboard, ToolBar, StyleBar, CanvasTopBar, DiagramDialog, CardPicker
 │   │   ├── nodes/, edges/       ← React Flow node and edge types
 │   │   └── model, serialize, history, placement, layout (dagre), export
-│   └── editor/
-│       ├── EditorPanel.tsx      ← DATA OWNER (always mounted)
-│       └── components/
+│   ├── editor/
+│   │   ├── EditorPanel.tsx      ← DATA OWNER (always mounted)
+│   │   └── components/
+│   └── settings/
+│       ├── SettingsPage.tsx     ← DATA OWNER (tabs; desktop settings over IPC)
+│       ├── components/          ← GeneralTab, AiTab, ShortcutsTab, AboutTab, SettingsParts
+│       └── providers, shortcuts, startPage
 ├── components/
 │   ├── ui/                      ← shadcn primitives only
 │   ├── common/                  ← shared dialog/menu/toast pieces (see Frontend notes)
@@ -189,6 +195,7 @@ The Electron shell lives in `desktop/` at the repo root (`src/main.ts` starts th
 /workspaces                      → WorkspaceList
 /workspaces/:workspaceId         → BoardList (that workspace's boards, drag to reorder)
 /workspaces/:workspaceId/boards/:id → BoardView
+/settings                        → SettingsPage (?tab=general | ai | shortcuts | about)
 /boards/:id/canvas/:cardId        → CanvasPage (a canvas card, personal or workspace board; Back returns to the board)
 ```
 

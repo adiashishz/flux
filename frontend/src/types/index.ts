@@ -232,6 +232,23 @@ export interface AiStatus {
   problem: string | null
 }
 
+/** Settings → AI → Test (POST /ai/check/). The desktop app may send settings that aren't saved yet. */
+export interface AiCheckRequest {
+  provider: string
+  model?: string
+  base_url?: string
+  api_key?: string
+}
+
+export type AiCheckResult =
+  | { ok: true; provider: string; model: string; latency_ms: number }
+  | { ok: false; provider?: string; model?: string; error: string }
+
+export interface Health {
+  ok: boolean
+  version: string
+}
+
 /** A card as Home lists it, with enough board context to open it. */
 export interface HomeCard {
   id: string

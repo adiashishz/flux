@@ -2,6 +2,7 @@ import path from "node:path"
 import fs from "node:fs"
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron"
 import { Backend, BackendError, ORIGIN } from "./backend"
+import { getAutostart, MINIMIZED_FLAG, setAutostart } from "./autostart"
 import {
   aiEnvironment,
   getAiSettings,
@@ -64,7 +65,10 @@ function createWindow() {
     },
   })
   if (bounds.maximized) win.maximize()
-  win.once("ready-to-show", () => win.show())
+  // Started at login (Settings → General → Start when I log in): wait in the taskbar.
+  const minimized = process.argv.includes(MINIMIZED_FLAG)
+  win.once("ready-to-show", () => (minimized ? win.showInactive() : win.show()))
+  if (minimized) win.once("show", () => win.minimize())
 
   // Links to anything but Flux itself open in the browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -117,6 +121,13 @@ function registerIpc() {
     return getAiSettings()
   })
   ipcMain.handle("flux:open-data", () => shell.openPath(dataDir))
+  ipcMain.handle("flux:open-logs", () => {
+    const logs = path.join(dataDir, "logs")
+    fs.mkdirSync(logs, { recursive: true })
+    return shell.openPath(logs)
+  })
+  ipcMain.handle("flux:get-autostart", () => getAutostart())
+  ipcMain.handle("flux:set-autostart", (_event, enabled: boolean) => setAutostart(enabled === true))
 }
 
 async function launch() {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom"
 import {
   ChevronDown,
@@ -7,29 +7,18 @@ import {
   Home,
   Kanban,
   LayoutGrid,
-  Monitor,
-  Moon,
   PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Settings,
   Sparkles,
-  Sun,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useUIStore, type ThemePreference } from "@/store/ui"
+import { useUIStore } from "@/store/ui"
 import { useUpdateWorkspace, useWorkspaceDetails, useWorkspaces } from "@/hooks/queries/useWorkspaces"
 import { usePinnedBoards, useUpdateBoard } from "@/hooks/queries/useBoards"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { WorkspaceDialog } from "@/features/workspace/components/WorkspaceDialog"
-import { SettingsDialog } from "@/features/settings/SettingsDialog"
-import { isDesktop } from "@/services/desktopApi"
 import { WorkspaceActions } from "@/features/workspace/components/WorkspaceActions"
 import { BoardActions } from "@/features/board/components/BoardActions"
 import { WorkspaceTile } from "@/components/common/WorkspaceTile"
@@ -46,21 +35,19 @@ const PINNED_LIMIT = 8
 /** What is being renamed in place: a workspace row or a board row. */
 type Renaming = { kind: "workspace" | "board"; id: string } | null
 
-const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: "system", label: "System", icon: Monitor },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-]
-
+/** Pointer over these (menus and dialogs opened from the sidebar, portalled out of it) keeps a peeking sidebar out. */
+const KEEP_PEEK = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"]'
+/** How long the pointer rests on the collapsed rail before the sidebar slides out, and lingers after it leaves. */
+const PEEK_OPEN_MS = 250
+const PEEK_CLOSE_MS = 300
 
 export function Sidebar() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
+  const setSidebarOpen = useUIStore((s) => s.setSidebarOpen)
   const setSearchOpen = useUIStore((s) => s.setSearchOpen)
   const aiPanelOpen = useUIStore((s) => s.aiPanelOpen)
   const setAiPanelOpen = useUIStore((s) => s.setAiPanelOpen)
-  const theme = useUIStore((s) => s.theme)
-  const setTheme = useUIStore((s) => s.setTheme)
 
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -79,8 +66,60 @@ export function Sidebar() {
 
   const [expanded, setExpanded] = useState<string[]>([])
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [renaming, setRenaming] = useState<Renaming>(null)
+  const dashboardActive = pathname === "/dashboard" || pathname.startsWith("/boards/")
+
+  // Collapsed, the sidebar is an icon rail. Resting the pointer on it slides the full sidebar out over
+  // the page ("peek"); it slides back when the pointer leaves, unless a menu, dialog or rename is open.
+  const [peek, setPeek] = useState(false)
+  const panelRef = useRef<HTMLElement>(null)
+  const openTimer = useRef<number | undefined>(undefined)
+  const floating = !sidebarOpen
+  const busy = renaming !== null || createDialogOpen
+
+  useEffect(() => {
+    setPeek(false)
+  }, [sidebarOpen, pathname])
+
+  useEffect(() => {
+    if (!peek) return
+    let closeTimer: number | undefined
+    const keep = (target: EventTarget | null) =>
+      target instanceof Element && (!!panelRef.current?.contains(target) || !!target.closest(KEEP_PEEK))
+    const held = () => busy || !!panelRef.current?.querySelector("[data-popup-open]")
+    function onMove(e: PointerEvent) {
+      if (keep(e.target) || held()) {
+        window.clearTimeout(closeTimer)
+        closeTimer = undefined
+      } else if (closeTimer === undefined) {
+        closeTimer = window.setTimeout(() => setPeek(false), PEEK_CLOSE_MS)
+      }
+    }
+    function onDown(e: PointerEvent) {
+      if (!keep(e.target) && !held()) setPeek(false)
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !held()) setPeek(false)
+    }
+    document.addEventListener("pointermove", onMove)
+    document.addEventListener("pointerdown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      window.clearTimeout(closeTimer)
+      document.removeEventListener("pointermove", onMove)
+      document.removeEventListener("pointerdown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [peek, busy])
+
+  function railEnter() {
+    window.clearTimeout(openTimer.current)
+    openTimer.current = window.setTimeout(() => setPeek(true), PEEK_OPEN_MS)
+  }
+
+  function railLeave() {
+    window.clearTimeout(openTimer.current)
+  }
 
   // Open the workspace you are inside, so its boards are visible.
   useEffect(() => {
@@ -103,15 +142,30 @@ export function Sidebar() {
     if (pathname.startsWith(`/workspaces/${id}`)) navigate("/dashboard")
   }
 
-  const ThemeIcon = THEME_OPTIONS.find((o) => o.value === theme)?.icon ?? Monitor
-
   return (
     <>
+      <div className={cn("relative h-screen shrink-0 transition-[width] duration-300", sidebarOpen ? "w-62" : "w-13")}>
+      {floating && (
+        <SidebarRail
+          pathname={pathname}
+          dashboardActive={dashboardActive}
+          aiPanelOpen={aiPanelOpen}
+          onExpand={() => setSidebarOpen(true)}
+          onSearch={() => setSearchOpen(true)}
+          onNavigate={navigate}
+          onToggleAi={() => setAiPanelOpen(!aiPanelOpen)}
+          onPointerEnter={railEnter}
+          onPointerLeave={railLeave}
+        />
+      )}
       <aside
+        ref={panelRef}
         aria-label="Sidebar"
+        inert={floating && !peek}
         className={cn(
-          "flex h-screen shrink-0 flex-col overflow-hidden border-r border-border bg-sidebar transition-[width] duration-300",
-          sidebarOpen ? "w-62" : "w-0 border-r-0"
+          "flex h-screen w-62 flex-col overflow-hidden border-r border-border bg-sidebar",
+          floating && "fixed top-0 left-0 z-40 shadow-menu transition-transform duration-200 ease-out",
+          floating && !peek && "-translate-x-full shadow-none"
         )}
       >
         <div className="flex w-62 flex-1 flex-col gap-0.5 overflow-hidden px-2.5 py-3">
@@ -119,9 +173,15 @@ export function Sidebar() {
           <div className="flex items-center gap-2.5 px-2 pt-1.5 pb-3.5">
             <FluxMark />
             <span className="flex-1 text-sm font-semibold tracking-[-0.01em] text-text">Flux</span>
-            <IconButton label="Collapse sidebar" onClick={toggleSidebar}>
-              <PanelLeftClose size={16} />
-            </IconButton>
+            {floating ? (
+              <IconButton label="Keep the sidebar open" onClick={() => setSidebarOpen(true)}>
+                <PanelLeftOpen size={16} />
+              </IconButton>
+            ) : (
+              <IconButton label="Collapse sidebar" onClick={toggleSidebar}>
+                <PanelLeftClose size={16} />
+              </IconButton>
+            )}
           </div>
 
           {/* Search */}
@@ -135,18 +195,18 @@ export function Sidebar() {
           </button>
 
           <NavItem
+            icon={<LayoutGrid size={16} />}
+            label="Dashboard"
+            active={dashboardActive}
+            onClick={() => navigate("/dashboard")}
+          />
+          <NavItem icon={<Home size={16} />} label="Home" active={pathname === "/"} onClick={() => navigate("/")} />
+          <NavItem
             icon={<Sparkles size={16} />}
             label="Ask AI"
             hint={`${MOD}J`}
             active={aiPanelOpen}
             onClick={() => setAiPanelOpen(!aiPanelOpen)}
-          />
-          <NavItem icon={<Home size={16} />} label="Home" active={pathname === "/"} onClick={() => navigate("/")} />
-          <NavItem
-            icon={<LayoutGrid size={16} />}
-            label="Dashboard"
-            active={pathname === "/dashboard" || pathname.startsWith("/boards/")}
-            onClick={() => navigate("/dashboard")}
           />
 
           {/* Pinned boards, then cards */}
@@ -315,37 +375,24 @@ export function Sidebar() {
 
           {/* Footer */}
           <div className="mt-1 border-t border-border pt-2">
-            {isDesktop() && (
-              <button
-                onClick={() => setSettingsOpen(true)}
-                className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text"
-              >
-                <Settings size={15} aria-hidden="true" />
-                <span className="flex-1">Settings</span>
-              </button>
-            )}
-            <DropdownMenu>
-              <DropdownMenuTrigger className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text">
-                <ThemeIcon size={15} aria-hidden="true" />
-                <span className="flex-1">Appearance</span>
-                <span className="text-[12px] text-text-3">{THEME_OPTIONS.find((o) => o.value === theme)?.label}</span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="start" className="w-44">
-                <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePreference)}>
-                  {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-                    <DropdownMenuRadioItem key={value} value={value}>
-                      <Icon /> {label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Link
+              to="/settings"
+              aria-current={pathname === "/settings" ? "page" : undefined}
+              className={cn(
+                "flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13px] transition-colors",
+                pathname === "/settings" ? "bg-active font-medium text-text" : "text-text-2 hover:bg-hover hover:text-text"
+              )}
+            >
+              <Settings size={15} aria-hidden="true" />
+              <span className="flex-1">Settings</span>
+              <span className="text-[11px] text-text-3">{MOD},</span>
+            </Link>
           </div>
         </div>
       </aside>
+      </div>
 
       <WorkspaceDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} />
-      {isDesktop() && <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />}
     </>
   )
 }
@@ -377,6 +424,97 @@ function NavItem({
       </span>
       <span className="flex-1">{label}</span>
       {hint && <span className="text-[11px] text-text-3">{hint}</span>}
+    </button>
+  )
+}
+
+/** The collapsed sidebar: the same items at the same heights, as icons, so the peeking sidebar lines up with it. */
+function SidebarRail({
+  pathname,
+  dashboardActive,
+  aiPanelOpen,
+  onExpand,
+  onSearch,
+  onNavigate,
+  onToggleAi,
+  onPointerEnter,
+  onPointerLeave,
+}: {
+  pathname: string
+  dashboardActive: boolean
+  aiPanelOpen: boolean
+  onExpand: () => void
+  onSearch: () => void
+  onNavigate: (path: string) => void
+  onToggleAi: () => void
+  onPointerEnter: () => void
+  onPointerLeave: () => void
+}) {
+  return (
+    <nav
+      aria-label="Sidebar"
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      className="flex h-screen w-13 flex-col items-center gap-0.5 border-r border-border bg-sidebar px-2.5 py-3"
+    >
+      <div className="pt-1.5 pb-3.5">
+        <button
+          onClick={onExpand}
+          aria-label="Expand sidebar"
+          title="Expand sidebar"
+          className="group relative grid size-7 place-items-center rounded-md transition-colors hover:bg-hover"
+        >
+          <FluxMark className="transition-opacity group-hover:opacity-0" />
+          <PanelLeftOpen size={16} aria-hidden="true" className="absolute text-text-2 opacity-0 transition-opacity group-hover:opacity-100" />
+        </button>
+      </div>
+      <RailButton label={`Search (${MOD}K)`} onClick={onSearch} className="mb-1.5 border border-border bg-surface">
+        <Search size={15} />
+      </RailButton>
+      <RailButton label="Dashboard" active={dashboardActive} onClick={() => onNavigate("/dashboard")}>
+        <LayoutGrid size={16} />
+      </RailButton>
+      <RailButton label="Home" active={pathname === "/"} onClick={() => onNavigate("/")}>
+        <Home size={16} />
+      </RailButton>
+      <RailButton label={`Ask AI (${MOD}J)`} active={aiPanelOpen} onClick={onToggleAi}>
+        <Sparkles size={16} />
+      </RailButton>
+      <div className="mt-auto w-full border-t border-border pt-2">
+        <RailButton label={`Settings (${MOD},)`} active={pathname === "/settings"} onClick={() => onNavigate("/settings")}>
+          <Settings size={15} />
+        </RailButton>
+      </div>
+    </nav>
+  )
+}
+
+function RailButton({
+  label,
+  active,
+  onClick,
+  className,
+  children,
+}: {
+  label: string
+  active?: boolean
+  onClick: () => void
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-md transition-colors",
+        active ? "bg-active text-brand" : "text-text-2 hover:bg-hover hover:text-text",
+        className
+      )}
+    >
+      {children}
     </button>
   )
 }

@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
-    rect { fill: #1C1C1A; } path { stroke: #FFFFFF; }
-    @media (prefers-color-scheme: dark) { rect { fill: #EDEDEA; } path { stroke: #191918; } }
+    rect { fill: #1C1C1A; } path { stroke: #FFFFFF; } circle { fill: #8DA2F5; }
+    @media (prefers-color-scheme: dark) { rect { fill: #EDEDEA; } path { stroke: #191918; } circle { fill: #3E63DD; } }
   </style>
-  <rect width="26" height="26" rx="7"/>
-  <path d="M7 16c2.6 0 3.2-6.5 6-6.5s3.4 6.5 6 6.5" fill="none" stroke-width="2" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="15"/>
+  <path d="M15 42C21 42 23.2 31 26.4 26.6M49 42C43 42 40.8 31 37.6 26.6" fill="none" stroke-width="7.5" stroke-linecap="round"/>
+  <circle cx="32" cy="20.5" r="5.6"/>
 </svg>

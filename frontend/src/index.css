@@ -108,10 +108,18 @@
   --color-shape-green: #2F8F5B;  --color-shape-green-fill: #E9F4EE;  --color-shape-green-ink: #2B7A4B;
   --color-shape-red: #D92D20;    --color-shape-red-fill: #FDECEC;    --color-shape-red-ink: #B42318;
   --color-shape-violet: #6B46C1; --color-shape-violet-fill: #F3EEFC; --color-shape-violet-ink: #6B46C1;
+
+  /* The Lift mark's dot: light indigo on the ink tile, deep indigo on the reversed (dark mode) tile. */
+  --color-mark-dot: #8DA2F5;
+
+  /* Settings → Appearance previews draw each theme as it is, whatever the current one. */
+  --preview-light-bg: #FFFFFF;  --preview-light-side: #F7F7F5;  --preview-light-card: #FFFFFF;  --preview-light-line: #EAEAE7;
+  --preview-dark-bg: #191918;   --preview-dark-side: #1F1F1E;   --preview-dark-card: #232322;   --preview-dark-line: #2E2E2C;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --color-mark-dot: #3E63DD;
   --color-bg: #191918;
   --color-canvas: #191918;
   --color-sidebar: #1F1F1E;

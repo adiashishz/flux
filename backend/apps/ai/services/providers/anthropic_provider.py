@@ -13,6 +13,8 @@ def describe_api_error(exc):
         return "The AI service is rate limiting requests. Try again in a moment."
     if isinstance(exc, anthropic.APIConnectionError):
         return "Could not reach the AI service."
+    if isinstance(exc, anthropic.NotFoundError):
+        return "The AI service does not know that model."
     return "The AI service returned an error."
 
 
@@ -24,7 +26,7 @@ class AnthropicProvider(Provider):
         self.model = model
 
     def _client(self):
-        return anthropic.Anthropic(api_key=self.api_key, max_retries=2, timeout=60.0)
+        return anthropic.Anthropic(api_key=self.api_key, max_retries=self.max_retries, timeout=self.timeout)
 
     def stream_turn(self, *, system, messages, tools):
         try:

@@ -37,6 +37,7 @@ export function suggestionPopup<I extends MenuItem>({ title, empty, detailInline
         layer = document.createElement("div")
         layer.style.position = "fixed"
         layer.style.zIndex = "60"
+        layer.dataset.notePopup = "" // part of the note: clicks here don't close the panel
         document.body.appendChild(layer)
         renderer = new ReactRenderer(SuggestionMenu, { props: menuProps(props), editor: props.editor })
         layer.appendChild(renderer.element)

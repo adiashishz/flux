@@ -16,3 +16,9 @@ export const getAiSettings = () => bridge().getAiSettings()
 export const saveAiSettings = (update: DesktopAiSettingsUpdate) => bridge().saveAiSettings(update)
 
 export const openDataFolder = () => bridge().openDataFolder()
+
+export const openLogsFolder = () => bridge().openLogsFolder()
+
+export const getAutostart = () => bridge().getAutostart()
+
+export const setAutostart = (enabled: boolean) => bridge().setAutostart(enabled)

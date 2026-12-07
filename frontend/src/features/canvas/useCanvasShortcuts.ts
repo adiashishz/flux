@@ -16,6 +16,7 @@ function ignored(e: KeyboardEvent) {
  * Tool keys (V H R O D A P T S F L), ⌘Z / ⌘⇧Z (and ⌘Y) for undo and redo, and Esc to go back to
  * Select. Holding Space pans like the Hand tool; the returned flag says it's held.
  * Escape is never stopped from propagating (base-ui closes popups from a document listener).
+ * New keys go in Settings → Shortcuts too (features/settings/shortcuts.ts).
  */
 export function useCanvasShortcuts({
   enabled,

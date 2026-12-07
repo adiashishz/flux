@@ -51,6 +51,7 @@ export function SearchDialog() {
       ?.scrollIntoView({ block: "nearest" })
   }, [highlight])
 
+  // Cmd/Ctrl+K (listed in features/settings/shortcuts.ts).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -115,9 +116,11 @@ export function SearchDialog() {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
+      {/* The top stays put as results come in (so the input doesn't jump). Placed so the empty dialog sits a
+          little above the middle of the window and the full one, with 420px of results, a little below. */}
       <DialogContent
         showCloseButton={false}
-        className="top-28 max-w-[calc(100%-2rem)] translate-y-0 gap-0 overflow-hidden rounded-2xl border border-border p-0 shadow-[0_32px_80px_rgba(28,28,26,0.24),0_4px_12px_rgba(28,28,26,0.08)] ring-0 sm:max-w-[660px]"
+        className="top-[max(5rem,calc(50vh-200px))] max-w-[calc(100%-2rem)] translate-y-0 gap-0 overflow-hidden rounded-2xl border border-border p-0 shadow-[0_32px_80px_rgba(28,28,26,0.24),0_4px_12px_rgba(28,28,26,0.08)] ring-0 sm:max-w-[660px]"
       >
         <DialogTitle className="sr-only">Search cards by meaning</DialogTitle>
         <label className="flex h-14 items-center gap-3 border-b border-border-subtle px-4.5">

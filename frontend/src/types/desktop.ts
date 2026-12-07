@@ -22,11 +22,20 @@ export interface DesktopAiSettingsUpdate extends Omit<DesktopAiSettings, "hasKey
   apiKey?: string | null
 }
 
+export interface DesktopAutostart {
+  enabled: boolean
+  /** Only the installed app can start at login (a dev run has no stable command to start). */
+  available: boolean
+}
+
 export interface FluxDesktopBridge {
   getInfo(): Promise<DesktopInfo>
   getAiSettings(): Promise<DesktopAiSettings>
   saveAiSettings(update: DesktopAiSettingsUpdate): Promise<DesktopAiSettings>
   openDataFolder(): Promise<string>
+  openLogsFolder(): Promise<string>
+  getAutostart(): Promise<DesktopAutostart>
+  setAutostart(enabled: boolean): Promise<DesktopAutostart>
 }
 
 declare global {
