@@ -2,7 +2,7 @@ import type { MenuItem } from "./components/SuggestionMenu"
 
 export type SlashAction =
   | "text" | "h1" | "h2" | "h3" | "bullet" | "ordered" | "checklist" | "quote" | "code" | "divider"
-  | "link" | "due"
+  | "link" | "due" | "dictate"
 
 export interface SlashItem extends MenuItem {
   action: SlashAction
@@ -26,6 +26,7 @@ export const SLASH_ITEMS: SlashItem[] = [
   { key: "divider", action: "divider", label: "Divider", detail: "---", group: BASIC, keywords: ["hr", "line", "rule"] },
   { key: "link", action: "link", label: "Link to note", detail: "[[", group: INSERT, keywords: ["note", "card", "reference"] },
   { key: "due", action: "due", label: "Due date", detail: "", group: INSERT, keywords: ["date", "deadline", "calendar"] },
+  { key: "dictate", action: "dictate", label: "Dictate", detail: "", group: INSERT, keywords: ["voice", "speech", "microphone", "talk"] },
 ]
 
 /** Items whose label or keywords start with (or contain) the typed text; label prefix matches first. */

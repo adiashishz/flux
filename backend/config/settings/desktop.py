@@ -92,6 +92,9 @@ VECTOR_BACKEND = "numpy"
 EMBEDDING_CACHE_DIR = str(DATA_DIR / "models")
 AI_EMBEDDINGS_ENABLED = _env_bool("AI_EMBEDDINGS_ENABLED", True)
 
+VOICE_ENABLED = True
+VOICE_MODELS_DIR = str(DATA_DIR / "models" / "whisper")
+
 # AI comes from the Settings screen only (see the module docstring).
 AI_ENABLED = _env_bool("AI_ENABLED")
 AI_PROVIDER = _env("AI_PROVIDER", "anthropic")

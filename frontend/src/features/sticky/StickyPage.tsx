@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom"
 import { FileText, SquareArrowOutUpRight, X } from "lucide-react"
 import { useCard, useCardLookup, useCreateCard, useUpdateCard } from "@/hooks/queries/useCards"
 import { useCreateNote } from "@/hooks/queries/useNotes"
+import { useDictationSource } from "@/hooks/queries/useVoice"
 import { useApplyTheme } from "@/hooks/useApplyTheme"
 import { useDebounce } from "@/hooks/useDebounce"
 import { usePageTitle } from "@/hooks/usePageTitle"
@@ -68,6 +69,9 @@ export function StickyPage() {
           card.column_id ? createCardAsync({ columnId: card.column_id, title: name }) : createNoteAsync(name),
       }
     : null
+
+  // Dictation like in the note panel (there's no Settings in this window: a missing model's toast says where).
+  const dictation = useDictationSource(desktopApi.isDesktop())
 
   function noteChanged(raw: string) {
     const doc = parseNoteJSON(raw)
@@ -225,6 +229,7 @@ export function StickyPage() {
                   compact
                   value={card.content_markdown}
                   linkProvider={linkProvider}
+                  dictation={dictation}
                   onChange={(json) => {
                     liveContent.current = json
                     setContent(json)

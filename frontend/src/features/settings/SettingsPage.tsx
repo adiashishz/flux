@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom"
-import { Info, Keyboard, Plug, SlidersHorizontal, Sparkles } from "lucide-react"
+import { Info, Keyboard, Mic, Plug, SlidersHorizontal, Sparkles } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAiStatus } from "@/hooks/queries/useAiStatus"
 import { useConnector, useSetConnectorOn } from "@/hooks/queries/useConnector"
@@ -8,6 +8,7 @@ import { useHealth } from "@/hooks/queries/useHealth"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import * as desktopApi from "@/services/desktopApi"
 import { useUIStore } from "@/store/ui"
+import { useDownloadVoiceModel, useRemoveVoiceModel, useUpdateVoice, useVoice } from "@/hooks/queries/useVoice"
 import { MOD_KEY } from "@/utils/platform"
 import { cn } from "@/lib/utils"
 import { AboutTab } from "./components/AboutTab"
@@ -15,10 +16,12 @@ import { AiTab } from "./components/AiTab"
 import { ConnectorsTab } from "./components/ConnectorsTab"
 import { GeneralTab } from "./components/GeneralTab"
 import { ShortcutsTab } from "./components/ShortcutsTab"
+import { VoiceTab } from "./components/VoiceTab"
 
 const TABS = [
   { value: "general", label: "General", icon: SlidersHorizontal },
   { value: "ai", label: "AI", icon: Sparkles },
+  { value: "voice", label: "Voice", icon: Mic, desktopOnly: true },
   { value: "connectors", label: "Connectors", icon: Plug, desktopOnly: true },
   { value: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { value: "about", label: "About", icon: Info },
@@ -27,8 +30,8 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"]
 
 /**
- * Settings: General, AI, Connectors, Shortcuts and About as tabs (?tab=ai links straight to one). DATA OWNER.
- * The web app shows what it can change; the desktop app adds the AI form, the Claude Code connector,
+ * Settings: General, AI, Voice, Connectors, Shortcuts and About as tabs (?tab=ai links straight to one). DATA OWNER.
+ * The web app shows what it can change; the desktop app adds the AI form, dictation, the Claude Code connector,
  * start at login and its files.
  */
 export function SettingsPage() {
@@ -49,6 +52,10 @@ export function SettingsPage() {
   const health = useHealth(!desktop)
   const connector = useConnector(desktop)
   const setConnectorOn = useSetConnectorOn()
+  const voice = useVoice(desktop && tab === "voice")
+  const updateVoice = useUpdateVoice()
+  const downloadVoiceModel = useDownloadVoiceModel()
+  const removeVoiceModel = useRemoveVoiceModel()
   const version = desktop ? info.data?.version : health.data?.version
 
   function changeTab(value: unknown) {
@@ -114,6 +121,23 @@ export function SettingsPage() {
               />
             )}
           </TabsContent>
+          {desktop && (
+            <TabsContent value="voice">
+              <VoiceTab
+                voice={voice.data}
+                failed={voice.isError}
+                onChoose={(model) => updateVoice.mutate({ model })}
+                onDownload={(model) => {
+                  downloadVoiceModel.mutate(model)
+                  // Downloading the only model you'll have: use it.
+                  if (!voice.data?.models.find((m) => m.id === voice.data?.model)?.ready) updateVoice.mutate({ model })
+                }}
+                onRemove={(model) => removeVoiceModel.mutate(model)}
+                removing={removeVoiceModel.isPending}
+                onExtraTerms={(extra_terms) => updateVoice.mutate({ extra_terms })}
+              />
+            </TabsContent>
+          )}
           {desktop && (
             <TabsContent value="connectors">
               <ConnectorsTab

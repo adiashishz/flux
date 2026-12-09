@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { useEditor, EditorContent, Extension, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import TaskList from "@tiptap/extension-task-list"
@@ -6,6 +7,8 @@ import { Markdown } from "@tiptap/markdown"
 import { NoteLink } from "../extensions/NoteLink"
 import { LinkSuggestion, type LinkProvider } from "../extensions/LinkSuggestion"
 import { SlashCommands } from "../extensions/SlashCommands"
+import { spacedDictation, useDictation, type DictationSource } from "../useDictation"
+import { DictationControl } from "./DictationControl"
 
 const ListShortcuts = Extension.create({
   name: "listShortcuts",
@@ -49,6 +52,24 @@ const ListShortcuts = Extension.create({
     }
   },
 })
+/** Ctrl+Shift+M starts or stops dictation; the ref holds the toggle, or null where there's no dictation. */
+const DictationShortcut = Extension.create<{ toggle: { current: (() => void) | null } }>({
+  name: "dictationShortcut",
+  addOptions() {
+    return { toggle: { current: null } }
+  },
+  addKeyboardShortcuts() {
+    return {
+      "Mod-Shift-m": () => {
+        const toggle = this.options.toggle.current
+        if (!toggle) return false
+        toggle()
+        return true
+      },
+    }
+  },
+})
+
 import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered, CheckSquare } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
@@ -64,6 +85,8 @@ interface TipTapEditorProps {
   editable?: boolean
   /** Smaller toolbar and minimum height, for a sticky note's window. */
   compact?: boolean
+  /** Speech to text (desktop app): adds the mic, Ctrl+Shift+M and /dictate. */
+  dictation?: DictationSource
 }
 
 const TOOLBAR = [
@@ -76,7 +99,17 @@ const TOOLBAR = [
   { icon: CheckSquare, label: "Checklist (Ctrl+Shift+9)", action: (e: any) => e.chain().focus().toggleTaskList().run(), isActive: (e: any) => e.isActive("taskList") },
 ]
 
-export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable = true, compact = false }: TipTapEditorProps) {
+export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable = true, compact = false, dictation }: TipTapEditorProps) {
+  // The extensions are made once per editor, so they read the toggle through a ref.
+  const dictateRef = useRef<(() => void) | null>(null)
+  const editorRef = useRef<Editor | null>(null)
+  const dictate = useDictation(editable ? dictation : undefined, (text) => {
+    if (editorRef.current) insertDictation(editorRef.current, text)
+  })
+  useEffect(() => {
+    dictateRef.current = dictate.available ? dictate.toggle : null
+  })
+
   const editor = useEditor({
     editable,
     extensions: [
@@ -88,7 +121,8 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
       ListShortcuts,
       NoteLink,
       LinkSuggestion.configure({ provider: linkProvider ?? { current: null } }),
-      SlashCommands.configure({ provider: linkProvider ?? { current: null } }),
+      SlashCommands.configure({ provider: linkProvider ?? { current: null }, dictate: dictateRef }),
+      DictationShortcut.configure({ toggle: dictateRef }),
     ],
     content: '',
     onCreate({ editor }) {
@@ -104,6 +138,10 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
       },
     },
   })
+
+  useEffect(() => {
+    editorRef.current = editor
+  }, [editor])
 
   if (!editor) return null
   if (!editable) return <EditorContent editor={editor} />
@@ -137,10 +175,26 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
             <TooltipContent side="bottom">{label}</TooltipContent>
           </Tooltip>
         ))}
+        {dictate.available && (
+          <DictationControl
+            state={dictate.state}
+            seconds={dictate.seconds}
+            compact={compact}
+            onToggle={dictate.toggle}
+            onCancel={dictate.cancel}
+          />
+        )}
       </div>
       <EditorContent editor={editor} />
     </div>
   )
+}
+
+/** Dictated text goes in at the cursor as plain text, with a space if it would touch the word before. */
+function insertDictation(editor: Editor, text: string) {
+  const { $from } = editor.state.selection
+  const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - 1), $from.parentOffset, undefined, " ")
+  editor.chain().focus().insertContent({ type: "text", text: spacedDictation(before, text) }).run()
 }
 
 /** Loads the stored value: TipTap JSON (current format), else legacy markdown, else plain text. */

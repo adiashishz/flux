@@ -11,6 +11,7 @@ import {
   Heading3,
   List,
   ListOrdered,
+  Mic,
   Minus,
   Quote,
   Type,
@@ -23,10 +24,10 @@ const ICONS: Record<SlashAction, React.ReactNode> = {
   text: <Type size={14} />, h1: <Heading1 size={14} />, h2: <Heading2 size={14} />, h3: <Heading3 size={14} />,
   bullet: <List size={14} />, ordered: <ListOrdered size={14} />, checklist: <CheckSquare size={14} />,
   quote: <Quote size={14} />, code: <Code size={14} />, divider: <Minus size={14} />,
-  link: <FileText size={14} />, due: <CalendarDays size={14} />,
+  link: <FileText size={14} />, due: <CalendarDays size={14} />, dictate: <Mic size={14} />,
 }
 
-function run(editor: Editor, range: Range, action: SlashAction, provider: LinkProvider | null) {
+function run(editor: Editor, range: Range, action: SlashAction, provider: LinkProvider | null, dictate: (() => void) | null) {
   const chain = editor.chain().focus().deleteRange(range)
   switch (action) {
     case "text": return chain.setParagraph().run()
@@ -45,19 +46,29 @@ function run(editor: Editor, range: Range, action: SlashAction, provider: LinkPr
       chain.run()
       provider?.openDueDate?.()
       return true
+    case "dictate":
+      chain.run()
+      dictate?.()
+      return true
   }
 }
 
+interface SlashOptions {
+  provider: { current: LinkProvider | null }
+  /** Starts dictation; null where there's none (the web app). */
+  dictate: { current: (() => void) | null }
+}
+
 /** Type / to insert a block. Reads the same provider ref as [[ links (for opening the due date picker). */
-export const SlashCommands = Extension.create<{ provider: { current: LinkProvider | null } }>({
+export const SlashCommands = Extension.create<SlashOptions>({
   name: "slashCommands",
 
   addOptions() {
-    return { provider: { current: null } }
+    return { provider: { current: null }, dictate: { current: null } }
   },
 
   addProseMirrorPlugins() {
-    const provider = this.options.provider
+    const { provider, dictate } = this.options
     return [
       Suggestion<SlashItem, SlashItem>({
         editor: this.editor,
@@ -68,9 +79,10 @@ export const SlashCommands = Extension.create<{ provider: { current: LinkProvide
         items: ({ query }) =>
           filterSlashItems(query)
             .filter((item) => item.action !== "due" || !!provider.current?.openDueDate)
+            .filter((item) => item.action !== "dictate" || !!dictate.current)
             .map((item) => ({ ...item, icon: ICONS[item.action] })),
         command: ({ editor, range, props: item }) => {
-          run(editor, range, item.action, provider.current)
+          run(editor, range, item.action, provider.current, dictate.current)
         },
         render: suggestionPopup<SlashItem>({ title: "Insert block", empty: () => "No matching blocks", detailInline: true }),
       }),
