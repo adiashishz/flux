@@ -1,7 +1,8 @@
 import { useSearchParams } from "react-router-dom"
-import { Info, Keyboard, SlidersHorizontal, Sparkles } from "lucide-react"
+import { Info, Keyboard, Plug, SlidersHorizontal, Sparkles } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAiStatus } from "@/hooks/queries/useAiStatus"
+import { useConnector, useSetConnectorOn } from "@/hooks/queries/useConnector"
 import { useDesktopAiSettings, useDesktopAutostart, useDesktopInfo, useSetDesktopAutostart } from "@/hooks/queries/useDesktop"
 import { useHealth } from "@/hooks/queries/useHealth"
 import { usePageTitle } from "@/hooks/usePageTitle"
@@ -11,12 +12,14 @@ import { MOD_KEY } from "@/utils/platform"
 import { cn } from "@/lib/utils"
 import { AboutTab } from "./components/AboutTab"
 import { AiTab } from "./components/AiTab"
+import { ConnectorsTab } from "./components/ConnectorsTab"
 import { GeneralTab } from "./components/GeneralTab"
 import { ShortcutsTab } from "./components/ShortcutsTab"
 
 const TABS = [
   { value: "general", label: "General", icon: SlidersHorizontal },
   { value: "ai", label: "AI", icon: Sparkles },
+  { value: "connectors", label: "Connectors", icon: Plug, desktopOnly: true },
   { value: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { value: "about", label: "About", icon: Info },
 ] as const
@@ -24,24 +27,28 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"]
 
 /**
- * Settings: General, AI, Shortcuts and About as tabs (?tab=ai links straight to one). DATA OWNER.
- * The web app shows what it can change; the desktop app adds the AI form, start at login and its files.
+ * Settings: General, AI, Connectors, Shortcuts and About as tabs (?tab=ai links straight to one). DATA OWNER.
+ * The web app shows what it can change; the desktop app adds the AI form, the Claude Code connector,
+ * start at login and its files.
  */
 export function SettingsPage() {
   usePageTitle("Settings")
   const [params, setParams] = useSearchParams()
-  const tab: TabValue = TABS.find((t) => t.value === params.get("tab"))?.value ?? "general"
+  const desktop = desktopApi.isDesktop()
+  const tabs = TABS.filter((t) => desktop || !("desktopOnly" in t))
+  const tab: TabValue = tabs.find((t) => t.value === params.get("tab"))?.value ?? "general"
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const theme = useUIStore((s) => s.theme)
   const setTheme = useUIStore((s) => s.setTheme)
 
-  const desktop = desktopApi.isDesktop()
   const info = useDesktopInfo(desktop)
   const aiSettings = useDesktopAiSettings(desktop)
   const autostart = useDesktopAutostart(desktop)
   const setAutostart = useSetDesktopAutostart()
   const status = useAiStatus(true)
   const health = useHealth(!desktop)
+  const connector = useConnector(desktop)
+  const setConnectorOn = useSetConnectorOn()
   const version = desktop ? info.data?.version : health.data?.version
 
   function changeTab(value: unknown) {
@@ -66,7 +73,7 @@ export function SettingsPage() {
         >
           <div className="flex w-[176px] shrink-0 flex-col border-r border-border bg-sidebar px-2.5 pt-4 pb-4">
             <TabsList aria-label="Settings sections">
-              {TABS.map(({ value, label, icon: Icon }) => (
+              {tabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value}>
                   <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
                   {label}
@@ -107,6 +114,17 @@ export function SettingsPage() {
               />
             )}
           </TabsContent>
+          {desktop && (
+            <TabsContent value="connectors">
+              <ConnectorsTab
+                connector={connector.data}
+                failed={connector.isError}
+                dataDir={info.data?.dataDir}
+                switching={setConnectorOn.isPending}
+                onSwitch={(on) => setConnectorOn.mutate(on)}
+              />
+            </TabsContent>
+          )}
           <TabsContent value="shortcuts">
             <ShortcutsTab />
           </TabsContent>

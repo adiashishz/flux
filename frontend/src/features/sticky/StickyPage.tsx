@@ -7,6 +7,7 @@ import { useApplyTheme } from "@/hooks/useApplyTheme"
 import { useDebounce } from "@/hooks/useDebounce"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import * as cardsApi from "@/services/cardsApi"
+import { useConnectorWrites } from "@/hooks/useConnectorWrites"
 import * as desktopApi from "@/services/desktopApi"
 import { cn } from "@/lib/utils"
 import { cardPlace } from "@/utils/cardPlace"
@@ -29,7 +30,7 @@ const NO_DRAG = "[-webkit-app-region:no-drag]"
 export function StickyPage() {
   useApplyTheme()
   const { cardId = "" } = useParams()
-  const { data: card, isError } = useCard(cardId)
+  const { data: card, isError, refetch: refetchCard } = useCard(cardId)
   // Board and column names for the title bar (the card detail has the column only).
   const { data: place } = useCardLookup(cardId ? [cardId] : [])
   usePageTitle(card ? `${card.title || "Untitled"} · Flux` : "Flux")
@@ -48,6 +49,7 @@ export function StickyPage() {
   const savedTitle = useRef("")
   const savedContent = useRef("")
   const liveContent = useRef("")
+  const [revision, setRevision] = useState(0)
 
   const { data: linkedCards, isLoading: linksLoading } = useCardLookup(linkedIds)
   const linkCards = useMemo(
@@ -85,6 +87,25 @@ export function StickyPage() {
     const t = setTimeout(() => { initialized.current = true }, 0)
     return () => clearTimeout(t)
   }, [card?.id])
+
+  // Claude wrote to this note through the connector: show its version, unless there's unsaved typing here.
+  useConnectorWrites(true, (cardIds) => {
+    if (!card || !cardIds.includes(card.id)) return
+    void refetchCard().then(({ data: fresh }) => {
+      if (!fresh || isPending) return
+      if (liveContent.current === savedContent.current && fresh.content_markdown !== savedContent.current) {
+        setContent(fresh.content_markdown)
+        liveContent.current = fresh.content_markdown
+        savedContent.current = fresh.content_markdown
+        noteChanged(fresh.content_markdown)
+        setRevision((n) => n + 1)
+      }
+      if (title === savedTitle.current && fresh.title !== savedTitle.current) {
+        setTitle(fresh.title)
+        savedTitle.current = fresh.title
+      }
+    })
+  })
 
   /** Save, then tell the main window so it shows the new text. */
   function save(data: { title?: string; content_markdown?: string }) {
@@ -200,7 +221,7 @@ export function StickyPage() {
             <div className="text-[14px] leading-[1.6]">
               <NoteLinkContext.Provider value={{ cards: linkCards, onOpen: (c) => desktopApi.openInMain(c.id) }}>
                 <TipTapEditor
-                  key={card.id}
+                  key={`${card.id}:${revision}`}
                   compact
                   value={card.content_markdown}
                   linkProvider={linkProvider}

@@ -23,6 +23,7 @@ import {
   useMoveCard,
   useUpdateCard,
 } from "@/hooks/queries/useCards"
+import { useConnectorWrites } from "@/hooks/useConnectorWrites"
 import { useOpenCard } from "@/hooks/useOpenCard"
 import { useCreateNote } from "@/hooks/queries/useNotes"
 import { useStickies } from "@/hooks/queries/useStickies"
@@ -86,7 +87,7 @@ export function EditorPanel() {
   const [linkedIds, setLinkedIds] = useState<string[]>([])
   const [dueOpen, setDueOpen] = useState(false)
 
-  const { data: card, isError: cardMissing } = useCard(selectedCardId)
+  const { data: card, isError: cardMissing, refetch: refetchCard } = useCard(selectedCardId)
   // Desktop app: a note stuck to the screen is edited in its sticky; here it's read only.
   const { canStick, isStuck } = useStickies()
   const stuck = isStuck(card?.id)
@@ -133,6 +134,8 @@ export function EditorPanel() {
   const [content, setContent] = useState("")
   const [plainText, setPlainText] = useState("")
   const [checklist, setChecklist] = useState<ChecklistStats>({ done: 0, total: 0 })
+  // Bumped when someone else's text replaces the note on screen, to redraw the editor with it.
+  const [revision, setRevision] = useState(0)
 
   const initialized = useRef(false)
   const savedTitle = useRef("")
@@ -186,6 +189,31 @@ export function EditorPanel() {
     // The server derives the preview and checklist counts from the note.
     updateCard({ id: card.id, data: { content_markdown: debouncedContent } })
   }, [debouncedContent])
+
+  // Claude wrote to this card through the connector (desktop app): show its version, unless something typed
+  // here isn't saved yet (that would be saved over it, as between any two editors).
+  useConnectorWrites(desktopApi.isDesktop(), (cardIds) => {
+    if (!card || stuck || !cardIds.includes(card.id)) return
+    void refetchCard().then(({ data: fresh }) => {
+      if (!fresh || fresh.id !== liveCardId.current || update.isPending) return
+      if (liveContent.current === savedContent.current && fresh.content_markdown !== savedContent.current) {
+        setContent(fresh.content_markdown)
+        liveContent.current = fresh.content_markdown
+        savedContent.current = fresh.content_markdown
+        noteChanged(fresh.content_markdown)
+        setRevision((n) => n + 1)
+      }
+      if (title === savedTitle.current && fresh.title !== savedTitle.current) {
+        setTitle(fresh.title)
+        savedTitle.current = fresh.title
+      }
+      const freshDescription = fresh.description ?? ""
+      if (description === savedDescription.current && freshDescription !== savedDescription.current) {
+        setDescription(freshDescription)
+        savedDescription.current = freshDescription
+      }
+    })
+  })
 
   function handleContentChange(json: string, text: string) {
     liveContent.current = json
@@ -449,7 +477,7 @@ export function EditorPanel() {
 <NoteLinkContext.Provider value={{ cards: linkCards, onOpen: openCard }}>
                 <TipTapEditor
                   // Stuck: read only, and redrawn whenever the sticky's saves arrive.
-                  key={stuck ? `${card.id}:${card.updated_at}:stuck` : card.id}
+                  key={stuck ? `${card.id}:${card.updated_at}:stuck` : `${card.id}:${revision}`}
                   editable={!stuck}
                   value={card.content_markdown}
                   onChange={handleContentChange}

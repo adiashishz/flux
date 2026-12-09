@@ -95,6 +95,19 @@ def linked_card_ids(raw):
     return ids
 
 
+def link_labels(raw):
+    """(card_id, label) for every card link in the note, labels as saved (the title when it was linked)."""
+    document = _document(raw)
+    if document is None:
+        return []
+    pairs = []
+    for node in _walk(document):
+        attrs = node.get("attrs") or {}
+        if node.get("type") == NOTE_LINK and isinstance(attrs.get("cardId"), str):
+            pairs.append((attrs["cardId"], attrs.get("label") or ""))
+    return pairs
+
+
 def link_snippet(raw, target_id, target_title, length=SNIPPET_LENGTH):
     """The text of the first block that links to target_id (the link shown as its current title),
     trimmed around the link. Empty when the note doesn't link there."""
@@ -124,3 +137,89 @@ def link_snippet(raw, target_id, target_title, length=SNIPPET_LENGTH):
         suffix = "…" if len(tail) < len(after_text) else ""
         return f"{prefix}{lead}{target_title}{tail}{suffix}".strip()
     return ""
+
+
+# Markdown for readers outside the app (the MCP connector). Marks are written innermost first.
+MARKDOWN_MARKS = {"code": ("`", "`"), "bold": ("**", "**"), "italic": ("*", "*"), "strike": ("~~", "~~")}
+
+
+def _inline_markdown(nodes, titles=None):
+    parts = []
+    for node in nodes or []:
+        kind = node.get("type")
+        if kind == "text":
+            text = node.get("text", "")
+            marks = node.get("marks") or []
+            names = {mark.get("type") for mark in marks}
+            for name, (left, right) in MARKDOWN_MARKS.items():
+                if name in names:
+                    text = f"{left}{text}{right}"
+            link = next((mark for mark in marks if mark.get("type") == "link"), None)
+            href = ((link or {}).get("attrs") or {}).get("href")
+            parts.append(f"[{text}]({href})" if href else text)
+        elif kind == NOTE_LINK:
+            parts.append(f"[[{_link_label(node, titles)}]]")
+        elif kind == "hardBreak":
+            parts.append("\\\n")  # a backslash at the end of a line: Markdown's hard break
+    return "".join(parts)
+
+
+def _indent(text, prefix):
+    return "\n".join(prefix + line if line else line for line in text.split("\n"))
+
+
+def _list_item_markdown(item, marker, titles):
+    """A list item: its first paragraph after the marker, anything after (nested lists) indented under it."""
+    blocks = [_block_markdown(child, titles) for child in item.get("content") or []]
+    blocks = [block for block in blocks if block] or [""]
+    first, rest = blocks[0], blocks[1:]
+    lines = f"{marker} {first}".rstrip()
+    # Nested blocks line up with the item's text; a checkbox is part of the text, not the marker.
+    pad = " " * (len(marker.split(" ")[0]) + 1)
+    for block in rest:
+        lines += "\n" + _indent(block, pad)
+    return lines
+
+
+def _block_markdown(node, titles=None):
+    kind = node.get("type")
+    attrs = node.get("attrs") or {}
+    content = node.get("content") or []
+    if kind == "paragraph":
+        return _inline_markdown(content, titles)
+    if kind == "heading":
+        level = min(max(int(attrs.get("level") or 1), 1), 6)
+        return f"{'#' * level} {_inline_markdown(content, titles)}"
+    if kind == "bulletList":
+        return "\n".join(_list_item_markdown(item, "-", titles) for item in content)
+    if kind == "orderedList":
+        start = int(attrs.get("start") or 1)
+        return "\n".join(_list_item_markdown(item, f"{start + i}.", titles) for i, item in enumerate(content))
+    if kind == "taskList":
+        return "\n".join(
+            _list_item_markdown(item, "- [x]" if (item.get("attrs") or {}).get("checked") else "- [ ]", titles)
+            for item in content
+        )
+    if kind == "codeBlock":
+        code = "".join(child.get("text", "") for child in content)
+        return f"```{attrs.get('language') or ''}\n{code}\n```"
+    if kind == "blockquote":
+        quoted = "\n\n".join(_block_markdown(child, titles) for child in content)
+        return "\n".join(f"> {line}" if line else ">" for line in quoted.split("\n"))
+    if kind == "horizontalRule":
+        return "---"
+    if kind in {"listItem", "taskItem"}:
+        return _list_item_markdown(node, "-", titles)
+    return "\n\n".join(filter(None, (_block_markdown(child, titles) for child in content)))
+
+
+def tiptap_to_markdown(raw, titles=None):
+    """The note as Markdown: headings, lists, checklists, code, quotes, links; links to other cards as
+    [[Title]] (live titles from `titles`, {card_id: title}, when given). Legacy markdown notes come back as is."""
+    if not raw:
+        return ""
+    document = _document(raw)
+    if document is None:
+        return raw.strip()
+    blocks = (_block_markdown(child, titles) for child in document.get("content") or [])
+    return "\n\n".join(block for block in blocks if block.strip()).strip()

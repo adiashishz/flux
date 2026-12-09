@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import * as desktopApi from "@/services/desktopApi"
 import * as cardsApi from "@/services/cardsApi"
 import { stickyKeys } from "@/hooks/queries/useStickies"
+import { useConnectorWrites } from "@/hooks/useConnectorWrites"
 import { useOpenCard } from "@/hooks/useOpenCard"
 
 /** How long the main window waits after a sticky's last save before refreshing (saves come every 800ms while typing). */
@@ -12,11 +13,16 @@ const REFRESH_DELAY_MS = 1200
  * The main window's side of sticky notes (desktop app only; mounted once in AppLayout):
  * - the stuck set changed: refetch it, and the cards, so an unstuck note shows its latest text;
  * - a sticky saved: refresh cards, boards and summaries a moment after the typing stops;
- * - "Open in Flux" from a sticky: open that card here.
+ * - "Open in Flux" from a sticky: open that card here;
+ * - Claude wrote through the MCP connector: refresh the same way (an open note reloads itself, see EditorPanel).
  */
 export function useDesktopSync() {
   const qc = useQueryClient()
   const openCard = useOpenCard()
+
+  useConnectorWrites(desktopApi.isDesktop(), () => {
+    qc.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "desktop" })
+  })
 
   useEffect(() => {
     if (!desktopApi.isDesktop()) return

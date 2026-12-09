@@ -1,5 +1,5 @@
 import { api } from "./api"
-import type { AiCheckRequest, AiCheckResult, AiDiagram, AiStatus, ChatEvent, ChatTurn, PlanRun, SearchResult } from "@/types"
+import type { AiCheckRequest, AiCheckResult, AiDiagram, AiStatus, ChatEvent, ChatTurn, ConnectorInfo, PlanRun, SearchResult } from "@/types"
 import { createSSEParser } from "@/utils/sse"
 
 /** One model call; the canvas lays the result out and inserts it (nothing is saved here). */
@@ -54,3 +54,10 @@ export const getRun = (id: string) =>
 
 export const getStatus = () =>
   api.get<AiStatus>(`/ai/status/`).then(r => r.data)
+
+/** Desktop app only: the command that connects Claude Code to Flux's MCP server. */
+export const getConnector = () =>
+  api.get<ConnectorInfo>(`/ai/connector/`).then(r => r.data)
+
+export const setConnectorOn = (on: boolean) =>
+  api.patch<ConnectorInfo>(`/ai/connector/`, { on }).then(r => r.data)

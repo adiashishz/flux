@@ -1,7 +1,8 @@
 """The desktop app's backend: what the Electron shell starts, and what PyInstaller bundles as flux-backend.
 
     flux-backend                    back up the database if migrations are pending, migrate, serve on 127.0.0.1
-    flux-backend manage <command>   any manage.py command with the desktop settings (import_postgres, embed_cards…)
+    flux-backend manage <command>   any manage.py command with the desktop settings (import_postgres, embed_cards,
+                                    mcp_command…)
 
 From the repo: uv run python desktop_main.py [manage …]. See docs/desktop-app.md.
 """
@@ -49,10 +50,18 @@ def serve():
         print(f"Backed up the database to {target}", flush=True)
     call_command("migrate", interactive=False, verbosity=1)
 
+    from apps.ai.mcp_server import with_connector
     from config.asgi import application
 
-    print(f"Flux backend on http://127.0.0.1:{settings.DESKTOP_PORT}", flush=True)
-    uvicorn.run(application, host="127.0.0.1", port=settings.DESKTOP_PORT, access_log=False, log_level="warning")
+    print(f"Flux backend on http://127.0.0.1:{settings.DESKTOP_PORT} (MCP connector at /mcp)", flush=True)
+    uvicorn.run(
+        with_connector(application, settings.MCP_KEY),
+        host="127.0.0.1",
+        port=settings.DESKTOP_PORT,
+        access_log=False,
+        log_level="warning",
+        lifespan="on",
+    )
 
 
 def main(argv):
