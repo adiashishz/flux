@@ -501,3 +501,123 @@ PERSONAL_BOARDS = [
         ],
     },
 ]
+
+
+# --- Standalone notes (cards on no board, under Notes in the sidebar) ---------------------------------
+# Titles must not repeat a board card's title: links resolve by title.
+
+def note(title, description="", body=None, pinned=False, age=1 * H, tags=()):
+    return {"title": title, "description": description, "note": body, "pinned": pinned, "age": age, "tags": list(tags)}
+
+
+NOTES = [
+    note(
+        "Launch week plan",
+        "Who does what, Monday to Friday",
+        doc(
+            p("The week the beta opens. Everything else waits."),
+            h("Monday"),
+            todo(("Final pass on the announcement", True), ("Freeze the pricing page", False)),
+            h("Tuesday"),
+            para("Send the press kit (", link("Press kit assets"), ") and go live with ", link("Write launch announcement"), "."),
+            h("Rest of the week"),
+            ul("Answer every beta reply within a day", "Daily check-in at 10:00, fifteen minutes", "Friday: what we'd do differently"),
+        ),
+        pinned=True,
+        age=40 * M,
+        tags=("Launch",),
+    ),
+    note(
+        "Meeting notes — design sync",
+        "Colour tokens, hero image, next steps",
+        doc(
+            p("Attendees: design, frontend, marketing."),
+            h("Decisions"),
+            ul(
+                "Ship the warmer neutral palette; the cool one tested worse on dark mode",
+                "Hero keeps the product shot, drops the illustration",
+            ),
+            para("Follow-up tracked in ", link("Colour tokens v2"), " and ", link("Landing page hero"), "."),
+            h("Open questions"),
+            ul("Do we need a second accent colour for charts?"),
+        ),
+        age=3 * H,
+        tags=("Design",),
+    ),
+    note(
+        "Ideas inbox",
+        "Anything worth a second look",
+        doc(
+            p("Dump first, sort on Fridays."),
+            ul(
+                "Keyboard-only mode for the board",
+                "Weekly digest email of what moved",
+                "Templates for recurring boards (sprint, trip, hiring)",
+                "Import from a Markdown folder",
+                "Show reading time on long notes",
+            ),
+        ),
+        pinned=True,
+        age=1 * D,
+    ),
+    note(
+        "Interview question bank",
+        "Frontend and product design loops",
+        doc(
+            para("Used for ", link("Senior frontend engineer"), " and ", link("Product designer"), "."),
+            h("Frontend"),
+            ul(
+                "Walk me through how you'd debug a slow list render",
+                "When would you not reach for global state?",
+                "Tell me about an accessibility bug you shipped and fixed",
+            ),
+            h("Design"),
+            ul("Show us a decision you reversed after testing", "How do you hand off edge cases?"),
+        ),
+        age=2 * D,
+    ),
+    note(
+        "Weekly review",
+        "Friday, 20 minutes",
+        doc(
+            todo(
+                ("Empty the ideas inbox", True),
+                ("Close or move anything that's gone quiet", True),
+                ("Check due dates for next week", False),
+                ("Pick the three things that matter", False),
+            ),
+            quote("If everything is a priority, nothing is."),
+        ),
+        age=4 * D,
+    ),
+    note(
+        "Lisbon notes",
+        "Neighbourhoods, transport, budget",
+        doc(
+            para("Hotel: see ", link("Book Lisbon hotel"), ". Packing: ", link("Packing list"), "."),
+            h("Getting around"),
+            ul("Tram 28 early, before the queues", "Viva Viagem card for the metro", "Most of Alfama is on foot"),
+            h("Budget"),
+            p("About 90 a day for food and transport, hotel separate."),
+        ),
+        age=6 * D,
+    ),
+    note(
+        "Book notes — Deep Work",
+        "Quotes and what to try",
+        doc(
+            para("Reading progress lives on ", link("Deep Work — part 2"), "."),
+            quote("Clarity about what matters provides clarity about what does not."),
+            h("Try this month"),
+            todo(("Two 90 minute focus blocks a day", False), ("No chat before 11:00", True)),
+        ),
+        age=9 * D,
+        tags=("Research",),
+    ),
+    note(
+        "Scratchpad",
+        "",
+        doc(p("Wi-Fi for the studio guest network is on the fridge."), p("Renew the domain before March.")),
+        age=24 * D,
+    ),
+]

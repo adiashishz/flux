@@ -8,7 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.workspace.constants import CANVAS
-from apps.workspace.demo_data import PERSONAL_BOARDS, TAGS, WORKSPACES
+from apps.workspace.demo_data import NOTES, PERSONAL_BOARDS, TAGS, WORKSPACES
 from apps.workspace.models import Board, Card, Tag, Workspace
 from apps.workspace.services.card_service import CardService
 from apps.workspace.services.column_service import ColumnService
@@ -31,9 +31,13 @@ def demo_board_ids():
     return [demo_id("board", board["title"]) for board in PERSONAL_BOARDS]
 
 
+def demo_note_ids():
+    return [demo_id("note", spec["title"]) for spec in NOTES]
+
+
 class Command(BaseCommand):
     help = (
-        "Load demo workspaces, boards and cards matching the redesign mockups. "
+        "Load demo workspaces, boards, cards and standalone notes matching the redesign mockups. "
         "Re-running replaces the demo data; your own boards are never touched."
     )
 
@@ -66,6 +70,9 @@ class Command(BaseCommand):
                     board, today, ages, tags, board_id=demo_id("board", board["title"]), position=start + offset * 1000
                 )
 
+            for spec in NOTES:
+                self.create_note(spec, ages, tags)
+
             self.resolve_links(list(ages))
 
             # Backdate last-edited times last, after every save has stamped "now".
@@ -75,7 +82,10 @@ class Command(BaseCommand):
 
         boards = sum(len(ws["boards"]) for ws in WORKSPACES) + len(PERSONAL_BOARDS)
         self.stdout.write(
-            self.style.SUCCESS(f"Seeded {len(WORKSPACES)} workspaces, {boards} boards and {len(ages)} cards.")
+            self.style.SUCCESS(
+                f"Seeded {len(WORKSPACES)} workspaces, {boards} boards, {len(ages) - len(NOTES)} cards "
+                f"and {len(NOTES)} notes."
+            )
         )
 
     @staticmethod
@@ -108,11 +118,31 @@ class Command(BaseCommand):
     def clear():
         cards = Card.objects.filter(column__board__workspace_id__in=demo_workspace_ids()).count()
         cards += Card.objects.filter(column__board_id__in=demo_board_ids()).count()
+        notes = Card.objects.filter(id__in=demo_note_ids())
+        cards += notes.count()
+        notes.delete()
         Workspace.objects.filter(id__in=demo_workspace_ids()).delete()
         Board.objects.filter(id__in=demo_board_ids()).delete()
         # Demo tags go too, unless you've used them on your own cards.
         Tag.objects.filter(name__in=TAGS, cards__isnull=True).delete()
         return cards
+
+    @staticmethod
+    def create_note(spec, ages, tags):
+        """A standalone note with a fixed id, so a re-run (or --clear) finds it."""
+        note = Card.objects.create(
+            id=demo_id("note", spec["title"]), column=None, title=spec["title"], description=spec["description"]
+        )
+        changes = {}
+        if spec["note"]:
+            changes["content_markdown"] = json.dumps(spec["note"])
+        if spec["pinned"]:
+            changes["pinned"] = True
+        if spec["tags"]:
+            changes["tag_ids"] = [tags[name].id for name in spec["tags"]]
+        if changes:
+            CardService.update_card(note.id, **changes)
+        ages[note.id] = spec["age"]
 
     @staticmethod
     def create_board(spec, today, ages, tags, *, workspace=None, board_id=None, position):

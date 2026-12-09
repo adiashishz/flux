@@ -7,17 +7,18 @@ import { usePageTitle } from "@/hooks/usePageTitle"
 import { useUIStore } from "@/store/ui"
 import { cn } from "@/lib/utils"
 import { parseISODate } from "@/utils/dueDate"
-import { groupThisWeek } from "@/features/home/homeLogic"
 import { BoardDialog } from "@/features/board/components/BoardDialog"
-import { boardsSubtitle } from "./dashboardLogic"
+import { greeting, groupThisWeek, summarySentence } from "./dashboardLogic"
 import { StatTiles } from "./components/StatTiles"
 import { WhereThingsStand } from "./components/WhereThingsStand"
-import { DueThisWeek } from "./components/DueThisWeek"
+import { ThisWeek } from "./components/ThisWeek"
+import { RecentCards } from "./components/RecentCards"
+import { GoneQuiet } from "./components/GoneQuiet"
 import { BoardsSection } from "./components/BoardsSection"
 import { PlanWeekMenu } from "./components/PlanWeekMenu"
 import type { DashboardBoard } from "@/types"
 
-/** Dashboard: every board at a glance. DATA OWNER — one request (GET /dashboard/). */
+/** Dashboard: what needs attention and every board at a glance. DATA OWNER — one request (GET /dashboard/). */
 export function DashboardPage() {
   usePageTitle("Dashboard")
   const { data, isLoading, isError } = useDashboard()
@@ -27,10 +28,9 @@ export function DashboardPage() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const [newBoardOpen, setNewBoardOpen] = useState(false)
 
-  const groups = useMemo(
-    () => (data ? groupThisWeek(data.due, parseISODate(data.today) ?? new Date()) : []),
-    [data]
-  )
+  const now = new Date()
+  const today = (data && parseISODate(data.today)) || now
+  const groups = useMemo(() => (data ? groupThisWeek(data.due, today) : []), [data])
   const openBoard = (board: DashboardBoard) => navigate(boardPath(board.id, board.workspace_id))
 
   function planWeek(board: DashboardBoard) {
@@ -42,10 +42,24 @@ export function DashboardPage() {
     <div className="h-full overflow-y-auto bg-bg">
       <div className={cn("mx-auto flex w-full max-w-[1200px] flex-col gap-7 pt-12 pb-16", sidebarOpen ? "px-10" : "px-16")}>
         <header className="flex flex-wrap items-end gap-4">
-          <div className="flex min-w-60 flex-1 flex-col gap-1.5">
-            <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">Dashboard</h1>
-            <p className="min-h-6 text-[15px] text-text-2">
-              {data && boardsSubtitle(data.totals, data.boards.some((b) => !b.workspace_id))}
+          <div className="flex min-w-60 flex-1 flex-col gap-2">
+            <span className="text-[13px] font-medium text-text-3">
+              {today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+            </span>
+            <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">{greeting(now)}</h1>
+            <p className="mt-0.5 min-h-6 max-w-160 text-base leading-[1.55] text-text-2">
+              {data &&
+                summarySentence(data.summary).map((part, i) => (
+                  <span
+                    key={i}
+                    className={cn(
+                      part.emphasis === "strong" && "font-semibold text-text",
+                      part.emphasis === "warning" && "font-semibold text-warning-ink"
+                    )}
+                  >
+                    {part.text}
+                  </span>
+                ))}
             </p>
           </div>
           {data && <PlanWeekMenu boards={data.boards} onPick={planWeek} />}
@@ -77,10 +91,16 @@ export function DashboardPage() {
         {data && data.boards.length > 0 && (
           <>
             <StatTiles totals={data.totals} />
-            <div className="flex flex-wrap items-start gap-4">
-              <WhereThingsStand groups={data.groups} />
-              <DueThisWeek groups={groups} count={data.totals.due_week + data.totals.overdue} onOpen={openCard} />
+            <div className="flex flex-wrap items-start gap-7">
+              <div className="min-w-0 flex-[999_1_480px]">
+                <ThisWeek groups={groups} onOpen={openCard} />
+              </div>
+              <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-7">
+                <RecentCards cards={data.recent} onOpen={openCard} />
+                {data.quiet.length > 0 && <GoneQuiet cards={data.quiet} onOpen={openCard} />}
+              </div>
             </div>
+            <WhereThingsStand groups={data.groups} />
             <BoardsSection boards={data.boards} onOpenBoard={openBoard} onNewBoard={() => setNewBoardOpen(true)} />
           </>
         )}
@@ -99,7 +119,10 @@ function DashboardSkeleton() {
           <div key={i} className="h-28 animate-pulse rounded-[14px] border border-border bg-surface" />
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-[14px] border border-border bg-surface" />
+      <div className="flex flex-wrap gap-7">
+        <div className="h-72 flex-[999_1_480px] animate-pulse rounded-[14px] border border-border bg-surface" />
+        <div className="h-72 flex-[1_1_280px] animate-pulse rounded-[14px] border border-border bg-surface" />
+      </div>
     </div>
   )
 }

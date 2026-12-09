@@ -13,7 +13,7 @@ export function WhereThingsStand({ groups }: { groups: DashboardGroup[] }) {
   return (
     <section
       aria-labelledby="stand-h"
-      className="flex min-w-0 flex-[999_1_460px] flex-col gap-4 rounded-[14px] border border-border bg-surface px-5 pt-4.5 pb-5"
+      className="flex min-w-0 flex-col gap-4 rounded-[14px] border border-border bg-surface px-5 pt-4.5 pb-5"
     >
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="stand-h" className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-text">

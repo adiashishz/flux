@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.workspace.models import Board, Card
 from apps.workspace.selectors.home_selectors import board_columns
 from .board_serializers import BoardSerializer
+from .card_serializers import NoteSerializer
 
 
 class HomeCardSerializer(serializers.ModelSerializer):
@@ -34,18 +35,7 @@ class HomeBoardSerializer(BoardSerializer):
         return board_columns(board)
 
 
-class HomeSummarySerializer(serializers.Serializer):
-    open_cards = serializers.IntegerField()
-    active_boards = serializers.IntegerField()
-    due_today = serializers.IntegerField()
-    overdue = serializers.IntegerField()
-    quiet = serializers.IntegerField()
-
-
 class HomeSerializer(serializers.Serializer):
     today = serializers.DateField()
-    summary = HomeSummarySerializer()
-    this_week = HomeCardSerializer(many=True)
-    recent = HomeCardSerializer(many=True)
-    quiet = HomeCardSerializer(many=True)
     boards = HomeBoardSerializer(many=True)
+    notes = NoteSerializer(many=True)

@@ -4,13 +4,14 @@ from rest_framework.response import Response
 from rest_framework import status
 
 from apps.workspace.models import Column, Card
-from apps.workspace.selectors.card_selectors import backlinks, list_pinned_cards, lookup_cards
+from apps.workspace.selectors.card_selectors import backlinks, card_location, list_notes, list_pinned_cards, lookup_cards
 from apps.workspace.serializers.card_serializers import (
     BacklinkSerializer,
     CardDetailSerializer,
     CardRefSerializer,
     CardMoveSerializer,
     CardSerializer,
+    NoteSerializer,
     PinnedCardSerializer,
 )
 from apps.workspace.services.card_service import CardService
@@ -32,6 +33,19 @@ class ColumnCardCreateView(APIView):
             kind=data.get("kind", "note"),
         )
         return Response(CardSerializer(card).data, status=status.HTTP_201_CREATED)
+
+
+class NoteListView(APIView):
+    """GET: standalone notes, newest first. POST: create one (title optional)."""
+
+    def get(self, request):
+        return Response(NoteSerializer(list_notes(), many=True).data)
+
+    def post(self, request):
+        serializer = NoteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        card = CardService.create_note(serializer.validated_data["title"])
+        return Response(NoteSerializer(card).data, status=status.HTTP_201_CREATED)
 
 
 class CardDetailView(APIView):
@@ -108,17 +122,14 @@ class SearchView(APIView):
         if not q:
             return Response([])
 
-        cards = Card.objects.filter(title__icontains=q).select_related("column__board")[:25]
+        cards = Card.objects.filter(title__icontains=q).select_related("column__board__workspace")[:25]
         results = [
             {
                 "id": str(card.id),
                 "kind": card.kind,
                 "title": card.title,
                 "content_preview": card.content_preview,
-                "column_id": str(card.column_id),
-                "column_title": card.column.title,
-                "board_id": str(card.column.board_id),
-                "board_title": card.column.board.title,
+                **card_location(card),
             }
             for card in cards
         ]

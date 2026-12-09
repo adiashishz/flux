@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useMatch, useNavigate } from "react-router-dom"
 import {
   CalendarDays,
   CheckSquare,
@@ -6,6 +7,7 @@ import {
   Link2,
   ChevronLeft,
   Clock,
+  FileText,
   Maximize2,
   Minimize2,
   X,
@@ -21,6 +23,8 @@ import {
   useUpdateCard,
 } from "@/hooks/queries/useCards"
 import { useOpenCard } from "@/hooks/useOpenCard"
+import { useCreateNote } from "@/hooks/queries/useNotes"
+import { cardPlace } from "@/utils/cardPlace"
 import * as cardsApi from "@/services/cardsApi"
 import { NoteLinkContext } from "./extensions/noteLinkContext"
 import type { LinkProvider } from "./extensions/LinkSuggestion"
@@ -46,24 +50,46 @@ const OUTSIDE_CLICK_IGNORED =
 /**
  * The card's note. Always mounted in AppLayout (hard rule 4); it floats over the board in
  * "peek" mode and fills the window in "focus" mode. There is no scrim, so the board stays usable.
+ * On /notes/:cardId it is the standalone note's page instead: it fills the main column beside the
+ * sidebar, and the URL (not the store) picks the card. Esc and clicks outside don't close it there.
  */
 export function EditorPanel() {
-  const open = useUIStore((s) => s.editorPanelOpen)
+  const noteRoute = useMatch("/notes/:cardId")
+  const pageCardId = noteRoute?.params.cardId ?? null
+  const page = pageCardId !== null
+  const panelOpen = useUIStore((s) => s.editorPanelOpen)
+  const open = page || panelOpen
   const mode = useUIStore((s) => s.editorMode)
   const setMode = useUIStore((s) => s.setEditorMode)
   const closeEditor = useUIStore((s) => s.closeEditor)
-  const selectedCardId = useUIStore((s) => s.selectedCardId)
+  const storeCardId = useUIStore((s) => s.selectedCardId)
+  const selectedCardId = pageCardId ?? storeCardId
   const boardId = useCurrentBoardId() ?? ""
-  const focus = mode === "focus"
+  const focus = !page && mode === "focus"
+  const navigate = useNavigate()
+
+  // Leaving a note's page hides the panel at once; without this it would slide out like a closing peek.
+  const [wasPage, setWasPage] = useState(page)
+  const [instant, setInstant] = useState(false)
+  if (wasPage !== page) {
+    setWasPage(page)
+    setInstant(wasPage)
+  }
+  useEffect(() => {
+    if (!instant) return
+    const frame = requestAnimationFrame(() => setInstant(false))
+    return () => cancelAnimationFrame(frame)
+  }, [instant])
   const [linkedIds, setLinkedIds] = useState<string[]>([])
   const [dueOpen, setDueOpen] = useState(false)
 
-  const { data: card } = useCard(selectedCardId)
+  const { data: card, isError: cardMissing } = useCard(selectedCardId)
   const { data: board } = useBoard(boardId)
   const update = useUpdateCard(boardId, { autosave: true })
   const { mutate: updateCard } = update
   const { mutate: moveCard, isPending: moving } = useMoveCard(boardId)
   const { mutateAsync: createCardAsync } = useCreateCard(boardId)
+  const { mutateAsync: createNoteAsync } = useCreateNote()
   const openCard = useOpenCard()
   const { data: linkedCards, isLoading: linksLoading } = useCardLookup(linkedIds)
   const { data: backlinks = [] } = useBacklinks(open ? selectedCardId : null)
@@ -79,7 +105,9 @@ export function EditorPanel() {
         currentCardId: card.id,
         columnTitle: card.column_title,
         search: cardsApi.searchTitles,
-        createCard: (title) => createCardAsync({ columnId: card.column_id, title }),
+        // From a standalone note, [[New…]] makes another standalone note; from a card, a card in its column.
+        createCard: (title) =>
+          card.column_id ? createCardAsync({ columnId: card.column_id, title }) : createNoteAsync(title),
         openDueDate: () => setDueOpen(true),
       }
     : null
@@ -213,7 +241,7 @@ export function EditorPanel() {
   }
 
   function handleMove(columnId: string) {
-    if (!card || !board || columnId === card.column_id) return
+    if (!card || !board || !card.column_id || columnId === card.column_id) return
     const destination = board.columns.find((c) => c.id === columnId)
     if (!destination) return
     moveCard({
@@ -230,7 +258,7 @@ export function EditorPanel() {
   // shows instead), landed in a menu or dialog (portalled outside the panel), or ended a drag.
   const panelRef = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (!open || focus) return
+    if (!open || focus || page) return
     let press: { x: number; y: number; opens: number } | null = null
     function onPointerDown(e: PointerEvent) {
       press = { x: e.clientX, y: e.clientY, opens: editorOpenCount() }
@@ -255,11 +283,11 @@ export function EditorPanel() {
       document.removeEventListener("pointerdown", onPointerDown, true)
       document.removeEventListener("click", onClick)
     }
-  }, [open, focus])
+  }, [open, focus, page])
 
   // Esc: focus → peek → closed. Cmd/Ctrl+Shift+F toggles focus mode. (Listed in features/settings/shortcuts.ts.)
   useEffect(() => {
-    if (!open) return
+    if (!open || page) return
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || useUIStore.getState().searchOpen) return
       const target = e.target as HTMLElement | null
@@ -275,7 +303,12 @@ export function EditorPanel() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [open])
+  }, [open, page])
+
+  // A note's page is a page: its title goes in the window title.
+  useEffect(() => {
+    if (page && card) document.title = card.title || "Untitled"
+  }, [page, card?.title])
 
   const words = useMemo(() => wordCount(plainText), [plainText])
   const saveState: SaveState = update.isError
@@ -284,23 +317,40 @@ export function EditorPanel() {
       ? "saving"
       : "saved"
 
-  const headerProps = { card, board, boardId, saveState, moving, onMove: handleMove, beforeDelete: stopAutosave, onPin: handlePin }
+  const headerProps = {
+    card,
+    board,
+    boardId,
+    saveState,
+    moving,
+    onMove: handleMove,
+    beforeDelete: stopAutosave,
+    onPin: handlePin,
+    // A deleted note's page has nothing left to show.
+    onDeleted: page ? () => navigate("/") : undefined,
+  }
+  const wide = focus || page
 
   return (
     <aside
       ref={panelRef}
-      aria-label="Card note"
+      aria-label={page ? "Note" : "Card note"}
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "fixed flex flex-col overflow-hidden bg-surface text-text transition-transform duration-200 ease-out",
-        focus
-          ? "inset-0 z-40 bg-bg"
-          : "top-2.5 right-2.5 bottom-2.5 z-30 w-[min(760px,calc(100%-20px))] rounded-[14px] border border-border shadow-[0_24px_60px_rgba(28,28,26,0.18),0_4px_12px_rgba(28,28,26,0.06)]",
+        "flex flex-col overflow-hidden bg-surface text-text",
+        !page && !instant && "transition-transform duration-200 ease-out",
+        page
+          ? "absolute inset-0 z-20 bg-bg"
+          : focus
+            ? "fixed inset-0 z-40 bg-bg"
+            : "fixed top-2.5 right-2.5 bottom-2.5 z-30 w-[min(760px,calc(100%-20px))] rounded-[14px] border border-border shadow-[0_24px_60px_rgba(28,28,26,0.18),0_4px_12px_rgba(28,28,26,0.06)]",
         !open && "pointer-events-none translate-x-[calc(100%+24px)] shadow-none"
       )}
     >
-      {focus ? (
+      {page ? (
+        <PageHeader {...headerProps} />
+      ) : focus ? (
         <FocusHeader {...headerProps} onExit={() => setMode("peek")} />
       ) : (
         <PeekHeader {...headerProps} onFocus={() => setMode("focus")} onClose={closeEditor} />
@@ -311,7 +361,7 @@ export function EditorPanel() {
           <article
             className={cn(
               "mx-auto w-full px-8",
-              focus ? "max-w-[720px] pt-14 pb-28" : "max-w-[600px] pt-11 pb-20"
+              wide ? "max-w-[720px] pt-14 pb-28" : "max-w-[600px] pt-11 pb-20"
             )}
           >
             <input
@@ -320,10 +370,12 @@ export function EditorPanel() {
               onChange={(e) => setTitle(e.target.value)}
               onBlur={commitTitle}
               onKeyDown={fieldKeyDown(commitTitle, () => setTitle(savedTitle.current))}
+              // A new note starts as "Untitled": select it so typing replaces it.
+              onFocus={(e) => title === "Untitled" && e.currentTarget.select()}
               placeholder="Untitled"
               className={cn(
                 "w-full bg-transparent leading-[1.15] font-[650] text-text outline-none placeholder:text-text-4",
-                focus ? "text-[42px] tracking-[-0.032em]" : "text-[34px] tracking-[-0.028em]"
+                wide ? "text-[42px] tracking-[-0.032em]" : "text-[34px] tracking-[-0.028em]"
               )}
             />
             <input
@@ -354,7 +406,7 @@ export function EditorPanel() {
             />
             <hr className="mt-6 mb-6.5 border-0 border-t border-border-subtle" />
 
-            <div className={focus ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
+            <div className={wide ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
 <NoteLinkContext.Provider value={{ cards: linkCards, onOpen: openCard }}>
                 <TipTapEditor
                   key={card.id}
@@ -370,7 +422,7 @@ export function EditorPanel() {
           </article>
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-text-3">
-            {selectedCardId ? "Loading…" : "Select a card to view"}
+            {cardMissing ? "This note doesn't exist. It may have been deleted." : selectedCardId ? "Loading…" : "Select a card to view"}
           </div>
         )}
       </div>
@@ -380,9 +432,15 @@ export function EditorPanel() {
           <span>{words} {words === 1 ? "word" : "words"}</span>
           <span>Created {formatDate(card.created_at)}</span>
           <div className="flex-1" />
-          <span>
-            <Kbd>Esc</Kbd> to close
-          </span>
+          {page ? (
+            <span>
+              <Kbd>[[</Kbd> link a note
+            </span>
+          ) : (
+            <span>
+              <Kbd>Esc</Kbd> to close
+            </span>
+          )}
         </div>
       )}
 
@@ -409,6 +467,7 @@ interface HeaderProps {
   boardId: string
   beforeDelete: () => void
   onPin: () => void
+  onDeleted?: () => void
 }
 
 function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () => void; onClose: () => void }) {
@@ -435,6 +494,24 @@ function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () 
       <IconButton label="Close" onClick={onClose}>
         <X size={15} />
       </IconButton>
+    </div>
+  )
+}
+
+/** A standalone note's page: no board, no column, nothing to close. */
+function PageHeader(props: HeaderProps) {
+  const { card } = props
+  return (
+    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-subtle pr-3 pl-5">
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-text-3">
+        <FileText size={14} aria-hidden="true" className="shrink-0" />
+        Notes
+      </span>
+      {card && <SaveIndicator state={props.saveState} />}
+      {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
+      {card && (
+        <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} onDeleted={props.onDeleted} />
+      )}
     </div>
   )
 }
@@ -559,7 +636,7 @@ function Backlinks({
           <span className="text-sm font-[550] text-text">
             {item.title}{" "}
             <span className="text-[12.5px] font-normal text-text-3">
-              · {item.board_title} · {item.column_title}
+              · {cardPlace(item)}
             </span>
           </span>
           {item.snippet && <Snippet text={item.snippet} highlight={targetTitle} />}
@@ -582,13 +659,24 @@ function Snippet({ text, highlight }: { text: string; highlight: string }) {
   )
 }
 
-function MoreMenu({ card, boardId, beforeDelete }: { card: CardDetail; boardId: string; beforeDelete: () => void }) {
+function MoreMenu({
+  card,
+  boardId,
+  beforeDelete,
+  onDeleted,
+}: {
+  card: CardDetail
+  boardId: string
+  beforeDelete: () => void
+  onDeleted?: () => void
+}) {
   return (
     <CardActions
       card={card}
       boardId={boardId}
       showPin={false}
       beforeDelete={beforeDelete}
+      onDeleted={onDeleted}
       triggerClassName="size-7.5 rounded-md"
     />
   )

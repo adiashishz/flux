@@ -1,4 +1,5 @@
 import { memo } from "react"
+import { cardPlace } from "@/utils/cardPlace"
 import { NodeResizer, type NodeProps } from "@xyflow/react"
 import { ArrowUpRight, FileText } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -172,7 +173,7 @@ export const CardNode = memo(function CardNode({ data, selected }: NodeProps<Can
           <span className={cn("truncate text-[13.5px] font-semibold text-text", missing && "text-text-3 line-through")}>
             {card?.title ?? (missing ? "Deleted card" : "Loading…")}
           </span>
-          {card && <span className="truncate text-[12px] text-text-3">{card.board_title} · {card.column_title}</span>}
+          {card && <span className="truncate text-[12px] text-text-3">{cardPlace(card)}</span>}
         </span>
         {card && (
           <button

@@ -103,6 +103,6 @@ def test_seed_links_demo_notes_by_title():
     call_command("seed_demo")
     target = Card.objects.get(title="Write launch announcement")
     sources = sorted(CardLink.objects.filter(target=target).values_list("source__title", flat=True))
-    assert sources == ["Plan next week", "Release notes v2.0"]
+    assert sources == ["Launch week plan", "Plan next week", "Release notes v2.0"]
     assert CardLink.objects.filter(source=target, target__title="Beta feedback synthesis").exists()
     assert '"demoTitle"' not in target.content_markdown

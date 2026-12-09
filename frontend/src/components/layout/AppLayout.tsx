@@ -35,9 +35,10 @@ export function AppLayout() {
         <main className="flex-1 overflow-hidden">
           <Outlet />
         </main>
+        {/* The note floats over the board (no scrim), so the board stays usable while it's open. On a
+            standalone note's page it fills this column, beside the sidebar. */}
+        <EditorPanel />
       </div>
-      {/* The note floats over the board (no scrim), so the board stays usable while it's open. */}
-      <EditorPanel />
       <AIPanel />
       <SearchDialog />
       <Toaster />

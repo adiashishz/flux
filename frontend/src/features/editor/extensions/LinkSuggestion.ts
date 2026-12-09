@@ -9,7 +9,8 @@ import type { SearchResult } from "@/types"
 /** What EditorPanel (the data owner) provides for linking; read through a ref so it can change per card. */
 export interface LinkProvider {
   currentCardId: string
-  columnTitle: string
+  /** Where [[New…]] creates the card; null when the note is standalone (it makes another standalone note). */
+  columnTitle: string | null
   search: (query: string) => Promise<Omit<SearchResult, "score">[]>
   createCard: (title: string) => Promise<{ id: string; title: string }>
   /** The / menu's "Due date" item opens the note's due date picker. */

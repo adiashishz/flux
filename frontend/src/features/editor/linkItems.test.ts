@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { buildLinkItems } from "./linkItems"
 
 const result = (id: string, title: string) => ({
-  id, kind: "note" as const, title, content_preview: "", column_id: "c", column_title: "To do", board_id: "b", board_title: "Launch",
+  id, kind: "note" as const, title, content_preview: "", column_id: "c", column_title: "To do", board_id: "b", board_title: "Launch", workspace_id: null,
 })
 
 describe("buildLinkItems", () => {
@@ -18,5 +18,15 @@ describe("buildLinkItems", () => {
     const items = buildLinkItems(many, "", "self", "To do")
     expect(items).toHaveLength(6)
     expect(items.every((i) => i.kind === "card")).toBe(true)
+  })
+
+  it("offers a new standalone note from a standalone note", () => {
+    const items = buildLinkItems([], "ideas", "self", null)
+    expect(items).toEqual([expect.objectContaining({ kind: "create", label: "New note “ideas”", detail: "in Notes" })])
+  })
+
+  it("labels standalone notes in results", () => {
+    const note = { ...result("n", "Reading list"), column_id: null, column_title: null, board_id: null, board_title: null }
+    expect(buildLinkItems([note], "", "self", "To do")[0].detail).toBe("Note")
   })
 })

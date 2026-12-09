@@ -4,7 +4,10 @@ from apps.workspace.constants import CARD_KIND_CHOICES, NOTE
 
 
 class Card(BaseModel):
-    column = models.ForeignKey("workspace.Column", on_delete=models.CASCADE, related_name="cards")
+    # None for a standalone note (listed under Notes in the sidebar, not on any board).
+    column = models.ForeignKey(
+        "workspace.Column", on_delete=models.CASCADE, related_name="cards", null=True, blank=True
+    )
     title = models.CharField(max_length=500)
     description = models.TextField(blank=True, default="")
     kind = models.CharField(max_length=10, choices=CARD_KIND_CHOICES, default=NOTE)

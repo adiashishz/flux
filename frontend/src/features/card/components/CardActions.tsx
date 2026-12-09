@@ -9,7 +9,8 @@ import { toast } from "@/store/toast"
 import type { Card, CardKind } from "@/types"
 
 interface CardActionsProps {
-  card: Pick<Card, "id" | "title" | "pinned"> & { kind?: CardKind }
+  /** column_id null: a standalone note, so the menu says "note" instead of "card". */
+  card: Pick<Card, "id" | "title" | "pinned"> & { kind?: CardKind; column_id?: string | null }
   boardId: string
   /** Adds “Open”; leave out where the note is already open. */
   onOpen?: () => void
@@ -37,6 +38,7 @@ export function CardActions({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { mutate: updateCard } = useUpdateCard(boardId)
   const { mutate: deleteCard, isPending: deleting } = useDeleteCard(boardId)
+  const noun = card.column_id === null ? "note" : "card"
 
   const actions: MenuAction[] = [
     ...(onOpen ? [{ label: "Open", icon: <PanelRightOpen />, onSelect: onOpen }] : []),
@@ -50,7 +52,7 @@ export function CardActions({
         ]
       : []),
     {
-      label: "Delete card…",
+      label: `Delete ${noun}…`,
       icon: <Trash2 />,
       role: "delete",
       separatorBefore: !!onOpen || showPin,
@@ -65,7 +67,7 @@ export function CardActions({
         setConfirmDelete(false)
         const ui = useUIStore.getState()
         if (ui.selectedCardId === card.id) ui.closeEditor()
-        toast.success(`Card “${card.title}” deleted`)
+        toast.success(`${noun === "note" ? "Note" : "Card"} “${card.title}” deleted`)
         onDeleted?.()
       },
     })
@@ -87,9 +89,11 @@ export function CardActions({
           description={
             card.kind === "canvas"
               ? "This deletes the canvas and its notes. Links to it from other cards stop working. This can't be undone."
-              : "This deletes the card and its note. Links to it from other notes stop working. This can't be undone."
+              : noun === "note"
+                ? "This deletes the note. Links to it from other notes stop working. This can't be undone."
+                : "This deletes the card and its note. Links to it from other notes stop working. This can't be undone."
           }
-          confirmLabel="Delete card"
+          confirmLabel={`Delete ${noun}`}
           onConfirm={handleDelete}
           pending={deleting}
         />

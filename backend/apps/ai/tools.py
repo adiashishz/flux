@@ -12,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 from apps.ai.services.search import semantic_search
 from apps.workspace.models import Board, Card, Column
 from apps.workspace.selectors.board_selectors import get_board_detail, list_boards
+from apps.workspace.selectors.card_selectors import card_location
 from apps.workspace.services.card_service import CardService
 from apps.workspace.services.tag_service import TagService
 
@@ -93,13 +94,17 @@ def _due_date(arguments):
         raise ToolError(message)
 
 
+def _location(card):
+    """Column and board of a card; all None for a standalone note (a note on no board)."""
+    location = card_location(card)
+    return {key: location[key] for key in ("column_id", "column_title", "board_id")}
+
+
 def _card_summary(card):
     return {
         "card_id": str(card.id),
         "title": card.title,
-        "column_id": str(card.column_id),
-        "column_title": card.column.title,
-        "board_id": str(card.column.board_id),
+        **_location(card),
         "due_date": card.due_date.isoformat() if card.due_date else None,
         "pinned": card.pinned,
         "tags": [tag.name for tag in card.tags.all()],
@@ -218,6 +223,8 @@ def move_card_tool(arguments):
     index = arguments.get("destination_index", 0)
     if isinstance(index, bool) or not isinstance(index, int) or index < 0:
         raise ToolError("'destination_index' must be an integer of 0 or more.")
+    if card.column_id is None:
+        raise ToolError("That card is a standalone note; it can't be moved to a board.")
     moved = CardService.move_card(card.id, card.column_id, destination.id, index)
     moved.column = destination
     return _card_summary(moved)
@@ -229,7 +236,7 @@ def delete_card_tool(arguments):
         "requires_confirmation": True,
         "card_id": str(card.id),
         "title": card.title,
-        "board_id": str(card.column.board_id),
+        "board_id": _location(card)["board_id"],
         "message": "NOT deleted. The user was asked to confirm in the UI. Tell them to confirm there.",
     }
 
@@ -261,7 +268,8 @@ TOOLS = [
     ),
     Tool(
         "search_cards",
-        "Semantic search over all cards by meaning. Returns card ids with their column and board.",
+        "Semantic search over all cards by meaning. Returns card ids with their column and board "
+        "(both null for a standalone note, which lives on no board).",
         _schema({"query": {"type": "string", "description": "What to look for, in plain words"}}, ["query"]),
         search_cards_tool,
     ),
