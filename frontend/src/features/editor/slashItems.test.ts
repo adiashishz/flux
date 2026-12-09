@@ -15,6 +15,11 @@ describe("filterSlashItems", () => {
     expect(labels("li")).toEqual(["Link to note", "Divider", "Bulleted list", "Numbered list", "Checklist"])
   })
 
+  it("finds dictation by its name and by voice words", () => {
+    expect(labels("dict")).toEqual(["Dictate"])
+    expect(labels("voice")).toEqual(["Dictate"])
+  })
+
   it("finds nothing for gibberish", () => {
     expect(labels("zzz")).toEqual([])
   })

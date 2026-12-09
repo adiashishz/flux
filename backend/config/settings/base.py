@@ -115,6 +115,9 @@ VECTOR_BACKEND = config("VECTOR_BACKEND", default="pgvector")
 # Desktop app only: the per-launch token every request must carry, and the built frontend Django serves.
 DESKTOP_TOKEN = ""
 FRONTEND_DIR = None
+# Dictation (speech to text on this computer, apps/ai/services/voice.py): the desktop app only.
+VOICE_ENABLED = False
+VOICE_MODELS_DIR = ""
 
 # AI features
 AI_EMBEDDINGS_ENABLED = config("AI_EMBEDDINGS_ENABLED", default=True, cast=bool)

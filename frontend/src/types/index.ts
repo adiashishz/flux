@@ -377,3 +377,32 @@ export interface Backlink extends CardRef {
   /** The linking block's text, with the link shown as this card's title. */
   snippet: string
 }
+
+/** Dictation (desktop app): one speech-to-text model, downloaded on demand. */
+export interface VoiceModel {
+  id: "small.en" | "base.en"
+  /** Accurate or Fast. */
+  label: string
+  size_mb: number
+  ready: boolean
+  downloading: boolean
+  /** 0–1 while downloading. */
+  progress: number
+  error: string | null
+}
+
+/** Settings → Voice. `terms`: the words Whisper is steered towards (extra words, then Flux's own names). */
+export interface VoiceInfo {
+  model: VoiceModel["id"]
+  extra_terms: string
+  models: VoiceModel[]
+  loaded: VoiceModel["id"] | null
+  terms: string[]
+}
+
+export interface VoiceWarmResult {
+  /** false: the chosen model isn't downloaded. */
+  ready: boolean
+  model: VoiceModel["id"]
+  warming: boolean
+}

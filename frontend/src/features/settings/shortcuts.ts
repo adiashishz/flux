@@ -33,6 +33,7 @@ export function shortcutGroups(mac = isMac): ShortcutGroup[] {
       shortcuts: [
         { label: "Focus mode on or off", keys: [mod, shift, "F"] },
         { label: "Leave focus mode, then close", keys: ["Esc"] },
+        { label: "Dictate: start, or stop and insert (desktop app)", keys: [mod, shift, "M"] },
       ],
     },
     {

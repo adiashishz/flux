@@ -36,6 +36,7 @@ The page itself never sees the token. Links to other sites open in your browser.
 | Database | `~/.local/share/flux/flux.db` |
 | Backups (taken before each migration, last 5 kept) | `~/.local/share/flux/backups/` |
 | Embedding model (downloaded on first use, about 65 MB) | `~/.local/share/flux/models/` |
+| Dictation models (downloaded from Settings → Voice) and settings | `~/.local/share/flux/models/whisper/`, `voice.json` |
 | Logs | `~/.local/share/flux/logs/backend.log` (Django), `backend-output.log` (process output) |
 | Settings, window size | `~/.config/Flux/settings.json` |
 | Stuck notes and where they sit | `~/.config/Flux/stickies.json` |
@@ -55,6 +56,7 @@ The page itself never sees the token. Links to other sites open in your browser.
   - **Save** restarts the backend with the new settings (about 2 seconds). Leaving the page with unsaved changes asks first.
   - **Ollama** defaults to `http://localhost:11434/v1`.
   - If there's no system keyring, the page says the key has only light protection.
+- **Voice:** download a dictation model (Accurate or Fast), pick one, add words it should expect. See [voice.md](voice.md).
 - **Connectors:** connect Claude Code to Flux (the `claude mcp add` command to copy), switch it on or off, and see when it was last used. See [mcp.md](mcp.md).
 - **Shortcuts:** every key, from `frontend/src/features/settings/shortcuts.ts`.
 - **About:** the version, and buttons that open the data and logs folders.
@@ -71,6 +73,10 @@ Any note (a standalone note or a board card, not a canvas) can be **stuck to the
 ## AI
 
 Search embeddings run locally with fastembed whether or not AI is on. The model downloads the first time a card is saved; until then, keyword search still works.
+
+## Dictation
+
+The mic in a note's toolbar (`Ctrl+Shift+M`, `/dictate`) turns speech into text on this computer with faster-whisper. The microphone is the only permission the window gets beyond what it had, audio only. See [voice.md](voice.md).
 
 ## Building and installing (Fedora)
 

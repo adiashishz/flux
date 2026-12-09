@@ -36,7 +36,9 @@ hiddenimports = (
     + ["psycopg", "psycopg_binary"]
 )
 
-for package in ("fastembed", "onnxruntime", "tokenizers", "py_rust_stemmers"):
+# Embeddings (fastembed on onnxruntime) and dictation (faster-whisper on CTranslate2, PyAV for the audio;
+# faster_whisper ships its VAD model as a data file).
+for package in ("fastembed", "onnxruntime", "tokenizers", "py_rust_stemmers", "faster_whisper", "ctranslate2", "av"):
     pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
     datas += pkg_datas
     binaries += pkg_binaries

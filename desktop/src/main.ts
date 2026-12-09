@@ -217,6 +217,22 @@ async function launch() {
     callback({ requestHeaders: { ...details.requestHeaders, "X-Flux-Token": backend.token } })
   })
 
+  // Electron grants every permission unless told otherwise. Flux's own pages keep what they had; the
+  // microphone (dictation) is audio only, and nothing else gets anything.
+  const ours = (url: string) => url.startsWith(`${ORIGIN}/`) || url === ORIGIN
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (!ours(details.requestingUrl ?? contents.getURL())) return callback(false)
+    if (permission === "media") {
+      const types = "mediaTypes" in details ? (details.mediaTypes ?? []) : []
+      return callback(types.length > 0 && types.every((type) => type === "audio"))
+    }
+    callback(true)
+  })
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    if (!ours(origin)) return false
+    return permission !== "media" || !("mediaType" in details) || details.mediaType !== "video"
+  })
+
   window = createWindow()
   window.loadURL(loadingPage("Starting Flux…"))
   try {

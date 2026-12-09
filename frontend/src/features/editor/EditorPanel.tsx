@@ -27,6 +27,7 @@ import { useConnectorWrites } from "@/hooks/useConnectorWrites"
 import { useOpenCard } from "@/hooks/useOpenCard"
 import { useCreateNote } from "@/hooks/queries/useNotes"
 import { useStickies } from "@/hooks/queries/useStickies"
+import { useDictationSource } from "@/hooks/queries/useVoice"
 import * as desktopApi from "@/services/desktopApi"
 import { cardPlace } from "@/utils/cardPlace"
 import * as cardsApi from "@/services/cardsApi"
@@ -118,6 +119,10 @@ export function EditorPanel() {
         openDueDate: () => setDueOpen(true),
       }
     : null
+
+  // Dictation (desktop app): Whisper on this computer. A missing model's toast opens Settings → Voice.
+  const voice = useDictationSource(desktopApi.isDesktop())
+  const dictation = voice && { ...voice, openSettings: () => navigate("/settings?tab=voice") }
 
   function noteChanged(raw: string) {
     const doc = parseNoteJSON(raw)
@@ -483,6 +488,7 @@ export function EditorPanel() {
                   onChange={handleContentChange}
                   onLoad={handleContentLoad}
                   linkProvider={linkProvider}
+                  dictation={dictation}
                 />
               </NoteLinkContext.Provider>
             </div>
