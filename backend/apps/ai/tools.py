@@ -1,5 +1,6 @@
 """Tools the assistant may call. Every mutation goes through the workspace services, the same
 code path as the HTTP API. Deleting is never executed here: it only asks the user to confirm."""
+import json
 import uuid
 from contextlib import contextmanager
 from datetime import date
@@ -10,10 +11,14 @@ from typing import Callable
 from rest_framework.exceptions import ValidationError
 
 from apps.ai.services.search import semantic_search
+from apps.workspace.constants import CANVAS
 from apps.workspace.models import Board, Card, Column
 from apps.workspace.selectors.board_selectors import get_board_detail, list_boards
-from apps.workspace.selectors.card_selectors import card_location
+from apps.workspace.selectors.card_selectors import card_location, list_notes
+from apps.workspace.services.canvas_content import canvas_to_text
 from apps.workspace.services.card_service import CardService
+from apps.workspace.services.note_content import _document, link_labels, linked_card_ids, tiptap_to_markdown
+from apps.workspace.services.note_markdown import markdown_blocks, markdown_to_tiptap
 from apps.workspace.services.tag_service import TagService
 
 TITLE_MAX = 500
@@ -21,6 +26,10 @@ DESCRIPTION_MAX = 2000
 MAX_CARDS_PER_COLUMN = 100
 UUID_SCHEMA = {"type": "string", "description": "UUID"}
 MAX_TAGS = 10
+MAX_NOTES = 100
+NOTE_MAX_CHARS = 60_000  # well under the 25,000-token cap Claude puts on one tool result
+NOTE_WRITE_MAX = 100_000  # Markdown one write_note call may send
+WRITE_MODES = ("append", "replace")
 
 
 _board_scope = ContextVar("tool_board_scope", default=None)
@@ -176,6 +185,138 @@ def search_cards_tool(arguments):
     }
 
 
+def list_notes_tool(arguments):
+    notes = list_notes().order_by("-updated_at").prefetch_related("tags")[:MAX_NOTES]
+    return {
+        "notes": [
+            {
+                "card_id": str(note.id),
+                "title": note.title,
+                "preview": note.content_preview[:120],
+                "pinned": note.pinned,
+                "tags": [tag.name for tag in note.tags.all()],
+                "updated_at": note.updated_at.isoformat(),
+            }
+            for note in notes
+        ]
+    }
+
+
+def read_card_tool(arguments):
+    card = _card(_uuid(arguments, "card_id"))
+    location = card_location(card)
+    titles = {
+        str(linked.id): linked.title for linked in Card.objects.filter(id__in=linked_card_ids(card.content_markdown))
+    }
+    note = tiptap_to_markdown(card.content_markdown, titles)
+    truncated = len(note) > NOTE_MAX_CHARS
+    result = {
+        "card_id": str(card.id),
+        "title": card.title,
+        "kind": card.kind,
+        "board_title": location["board_title"],
+        "column_title": location["column_title"],
+        "description": card.description,
+        "due_date": card.due_date.isoformat() if card.due_date else None,
+        "pinned": card.pinned,
+        "tags": [tag.name for tag in card.tags.all()],
+        "checklist": {"done": card.checklist_done, "total": card.checklist_total},
+        "updated_at": card.updated_at.isoformat(),
+        "note": note[:NOTE_MAX_CHARS],
+        "note_truncated": truncated,
+    }
+    if card.kind == CANVAS:
+        result["canvas_text"] = canvas_to_text(card.canvas)[:NOTE_MAX_CHARS]
+    return result
+
+
+def _link_resolver(card=None):
+    """Turns [[Title]] in Markdown back into card links: first the links the note already has (by their saved
+    label or the card's current title), then the one card with exactly that title. Collects what it couldn't find."""
+    known = {}
+    if card is not None:
+        pairs = link_labels(card.content_markdown)
+        titles = dict(Card.objects.filter(id__in=[card_id for card_id, _ in pairs]).values_list("id", "title"))
+        for card_id, label in pairs:
+            title = titles.get(uuid.UUID(card_id)) if _is_uuid(card_id) else None
+            if title is None:
+                continue
+            for name in (label, title):
+                known.setdefault(name.strip().lower(), (card_id, title))
+    unresolved = []
+
+    def resolve(title):
+        key = title.strip().lower()
+        if key not in known:
+            matches = list(Card.objects.filter(title__iexact=title.strip()).values_list("id", "title")[:2])
+            known[key] = (str(matches[0][0]), matches[0][1]) if len(matches) == 1 else None
+        if known[key] is None and title not in unresolved:
+            unresolved.append(title)
+        return known[key]
+
+    return resolve, unresolved
+
+
+def _is_uuid(value):
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
+
+
+def _note_markdown(arguments, required):
+    value = arguments.get("markdown")
+    if value is None and not required:
+        return None
+    if not isinstance(value, str) or (required and not value.strip()):
+        raise ToolError("'markdown' must be a non empty string.")
+    if len(value) > NOTE_WRITE_MAX:
+        raise ToolError(f"'markdown' is too long (max {NOTE_WRITE_MAX} characters). Split it over several appends.")
+    return value
+
+
+def _written(card, unresolved, **extra):
+    return {
+        **_card_summary(card),
+        "checklist": {"done": card.checklist_done, "total": card.checklist_total},
+        **extra,
+        "unresolved_links": unresolved,
+    }
+
+
+def create_note_tool(arguments):
+    title = _text(arguments, "title", TITLE_MAX)
+    markdown = _note_markdown(arguments, required=False)
+    note = CardService.create_note(title)
+    resolve, unresolved = _link_resolver()
+    if markdown:
+        note = CardService.update_card(note.id, content_markdown=json.dumps(markdown_to_tiptap(markdown, resolve)))
+    return _written(note, unresolved)
+
+
+def write_note_tool(arguments):
+    card = _card(_uuid(arguments, "card_id"))
+    markdown = _note_markdown(arguments, required=True)
+    mode = arguments.get("mode", "append")
+    if mode not in WRITE_MODES:
+        raise ToolError("'mode' must be 'append' or 'replace'.")
+    resolve, unresolved = _link_resolver(card)
+    blocks = markdown_blocks(markdown, resolve)
+    if mode == "append":
+        existing = _document(card.content_markdown)
+        if existing is None:  # empty, or a legacy markdown note: read it the same way
+            existing = markdown_to_tiptap(card.content_markdown, resolve) if card.content_markdown else {"content": []}
+        kept = list(existing.get("content") or [])
+        while kept and kept[-1].get("type") == "paragraph" and not kept[-1].get("content"):
+            kept.pop()  # the editor's trailing empty line
+        blocks = kept + blocks
+    document = {"type": "doc", "content": blocks or [{"type": "paragraph"}]}
+    updated = CardService.update_card(card.id, content_markdown=json.dumps(document))
+    updated.column = card.column
+    return _written(updated, unresolved, mode=mode)
+
+
 def create_card_tool(arguments):
     column = _column(_uuid(arguments, "column_id"))
     title = _text(arguments, "title", TITLE_MAX)
@@ -247,6 +388,9 @@ class Tool:
     description: str
     input_schema: dict
     run: Callable[[dict], dict]
+    read_only: bool = False
+    # Changes or replaces what's there (vs only adding). Read by MCP clients as destructiveHint.
+    destructive: bool = False
 
 
 def _schema(properties, required=()):
@@ -259,12 +403,14 @@ TOOLS = [
         "List every board with its id, title and workspace. Use it to find a board id.",
         _schema({}),
         list_boards_tool,
+        read_only=True,
     ),
     Tool(
         "get_board",
         "Get a board with its columns and cards (ids, titles, due dates, pins, tags). Use it before moving or creating cards.",
         _schema({"board_id": UUID_SCHEMA}, ["board_id"]),
         get_board_tool,
+        read_only=True,
     ),
     Tool(
         "search_cards",
@@ -272,6 +418,7 @@ TOOLS = [
         "(both null for a standalone note, which lives on no board).",
         _schema({"query": {"type": "string", "description": "What to look for, in plain words"}}, ["query"]),
         search_cards_tool,
+        read_only=True,
     ),
     Tool(
         "create_card",
@@ -304,6 +451,7 @@ TOOLS = [
             ["card_id"],
         ),
         update_card_tool,
+        destructive=True,
     ),
     Tool(
         "move_card",
@@ -317,6 +465,7 @@ TOOLS = [
             ["card_id", "destination_column_id"],
         ),
         move_card_tool,
+        destructive=True,
     ),
     Tool(
         "delete_card",
@@ -328,14 +477,64 @@ TOOLS = [
 
 TOOLS_BY_NAME = {tool.name: tool for tool in TOOLS}
 
+NOTE_MARKDOWN_HELP = (
+    "Markdown: headings, lists, checklists (- [ ] / - [x]), code blocks, quotes, bold, italic, strike, links; "
+    "[[Card title]] links to that card (titles that match no single card stay plain text and come back in "
+    "unresolved_links). No tables or images."
+)
+
+# Tools only the MCP connector offers. The assistant reads through search and get_board, and doesn't write notes.
+CONNECTOR_EXTRA_TOOLS = [
+    Tool(
+        "list_notes",
+        "List the standalone notes (pages on no board), most recently edited first, with a short preview.",
+        _schema({}),
+        list_notes_tool,
+        read_only=True,
+    ),
+    Tool(
+        "read_card",
+        "Read a card or standalone note in full: its note as Markdown (links to other cards as [[Title]], "
+        "checklists as - [ ] / - [x]), plus board, column, due date, tags and checklist progress.",
+        _schema({"card_id": UUID_SCHEMA}, ["card_id"]),
+        read_card_tool,
+        read_only=True,
+    ),
+    Tool(
+        "create_note",
+        "Create a standalone note (a page on no board), optionally with its text. " + NOTE_MARKDOWN_HELP,
+        _schema({"title": {"type": "string"}, "markdown": {"type": "string", "description": "The note's text"}}, ["title"]),
+        create_note_tool,
+    ),
+    Tool(
+        "write_note",
+        "Write the note of a card or standalone note. mode 'append' (default) adds to the end; 'replace' "
+        "rewrites the whole note, so read_card it first and keep what should stay. " + NOTE_MARKDOWN_HELP,
+        _schema(
+            {
+                "card_id": UUID_SCHEMA,
+                "markdown": {"type": "string"},
+                "mode": {"type": "string", "enum": list(WRITE_MODES), "description": "append (default) or replace"},
+            },
+            ["card_id", "markdown"],
+        ),
+        write_note_tool,
+        destructive=True,
+    ),
+]
+
+# What the connector offers: everything but delete_card (which only works through the app's confirm dialog).
+CONNECTOR_TOOLS = [tool for tool in TOOLS if tool.name != "delete_card"] + CONNECTOR_EXTRA_TOOLS
+CONNECTOR_TOOLS_BY_NAME = {tool.name: tool for tool in CONNECTOR_TOOLS}
+
 
 def tool_definitions():
     return [{"name": t.name, "description": t.description, "input_schema": t.input_schema} for t in TOOLS]
 
 
-def run_tool(name, arguments):
+def run_tool(name, arguments, tools=TOOLS_BY_NAME):
     """Returns (ok, data). Errors become data the model can read, never exceptions."""
-    tool = TOOLS_BY_NAME.get(name)
+    tool = tools.get(name)
     if tool is None:
         return False, {"error": f"Unknown tool '{name}'."}
     if not isinstance(arguments, dict):

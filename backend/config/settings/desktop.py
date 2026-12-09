@@ -26,13 +26,17 @@ for sub in ("", "models", "backups", "logs", "static"):
     (DATA_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 
-def _secret_key():
+def _stored_secret(name, make):
     """Made once and kept with the data, so it survives updates."""
-    path = DATA_DIR / "secret_key"
+    path = DATA_DIR / name
     if not path.exists():
-        path.write_text(secrets.token_urlsafe(50))
+        path.write_text(make())
         path.chmod(0o600)
     return path.read_text().strip()
+
+
+def _secret_key():
+    return _stored_secret("secret_key", lambda: secrets.token_urlsafe(50))
 
 
 def _env(name, default=""):
@@ -66,6 +70,10 @@ DATABASES = {
 DESKTOP_TOKEN = _env("FLUX_DESKTOP_TOKEN")
 DESKTOP_PORT = int(_env("FLUX_PORT", "47800"))
 MIDDLEWARE = ["apps.core.middleware.DesktopTokenMiddleware", *MIDDLEWARE]
+
+# The MCP connector's key (apps/ai/mcp_server.py): unlike the per-launch token it stays the same, since
+# Claude Code keeps it in its config. Delete the file to make a new one.
+MCP_KEY = _stored_secret("mcp_key", lambda: "flux_" + secrets.token_urlsafe(32))
 
 # The built frontend: next to the executable in the PyInstaller bundle, frontend/dist when run from the repo.
 _bundle = Path(getattr(sys, "_MEIPASS", ""))

@@ -250,6 +250,24 @@ export interface AiStatus {
   problem: string | null
 }
 
+/** Settings → Connectors (GET /ai/connector/): connecting Claude Code to the desktop app's MCP server. */
+export interface ConnectorInfo {
+  /** The connector exists (desktop app only). */
+  enabled: boolean
+  /** Switched on in Settings; when off, Flux refuses Claude Code's requests. */
+  on: boolean
+  /** The last tool call, ISO time, and which tool. Health checks don't count. */
+  last_used_at: string | null
+  last_tool: string | null
+  /** When Claude last changed something, and the last few cards it wrote (the app refreshes from these). */
+  last_write_at: string | null
+  recent_writes: { card_id: string; at: string }[]
+  url: string | null
+  /** The `claude mcp add …` line, key included. */
+  command: string | null
+  tools: { name: string; description: string; read_only: boolean }[]
+}
+
 /** Settings → AI → Test (POST /ai/check/). The desktop app may send settings that aren't saved yet. */
 export interface AiCheckRequest {
   provider: string

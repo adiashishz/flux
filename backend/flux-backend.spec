@@ -29,6 +29,10 @@ hiddenimports = (
     # MIDDLEWARE names these by string too.
     + collect_submodules("whitenoise")
     + collect_submodules("corsheaders")
+    # The MCP connector (apps/ai/mcp_server.py); the SDK imports parts of itself lazily.
+    + collect_submodules("mcp.server")
+    + collect_submodules("mcp.shared")
+    + collect_submodules("mcp_types")
     + ["psycopg", "psycopg_binary"]
 )
 

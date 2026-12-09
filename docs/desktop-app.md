@@ -27,7 +27,7 @@ The backend listens only on 127.0.0.1, but any program or web page on the machin
 - every request must carry a random per-launch token, which the Electron shell injects (`DesktopTokenMiddleware`);
 - `ALLOWED_HOSTS` is only `127.0.0.1` and `localhost`, which stops DNS rebinding.
 
-The page itself never sees the token. Links to other sites open in your browser.
+The page itself never sees the token. Links to other sites open in your browser. The MCP connector at `/mcp` has its own long-lived key instead (see [mcp.md](mcp.md)).
 
 ## Where things live
 
@@ -39,6 +39,7 @@ The page itself never sees the token. Links to other sites open in your browser.
 | Logs | `~/.local/share/flux/logs/backend.log` (Django), `backend-output.log` (process output) |
 | Settings, window size | `~/.config/Flux/settings.json` |
 | Stuck notes and where they sit | `~/.config/Flux/stickies.json` |
+| MCP connector key; its switch, last use and recent writes | `~/.local/share/flux/mcp_key`, `connector.json` |
 | Start at login (when on) | `~/.config/autostart/flux.desktop` |
 | AI API key | in `settings.json`, encrypted with Electron `safeStorage` (GNOME Keyring / KWallet through libsecret) |
 | The app | `/opt/Flux/`, started by `/usr/bin/flux` |
@@ -54,6 +55,7 @@ The page itself never sees the token. Links to other sites open in your browser.
   - **Save** restarts the backend with the new settings (about 2 seconds). Leaving the page with unsaved changes asks first.
   - **Ollama** defaults to `http://localhost:11434/v1`.
   - If there's no system keyring, the page says the key has only light protection.
+- **Connectors:** connect Claude Code to Flux (the `claude mcp add` command to copy), switch it on or off, and see when it was last used. See [mcp.md](mcp.md).
 - **Shortcuts:** every key, from `frontend/src/features/settings/shortcuts.ts`.
 - **About:** the version, and buttons that open the data and logs folders.
 
