@@ -22,3 +22,23 @@ export const openLogsFolder = () => bridge().openLogsFolder()
 export const getAutostart = () => bridge().getAutostart()
 
 export const setAutostart = (enabled: boolean) => bridge().setAutostart(enabled)
+
+// Sticky notes
+
+export const getStickies = () => bridge().getStickies()
+
+export const stickNote = (cardId: string) => bridge().stickNote(cardId)
+
+export const unstickNote = (cardId: string) => bridge().unstickNote(cardId)
+
+export const openInMain = (cardId: string) => bridge().openInMain(cardId)
+
+export const takePendingOpen = () => bridge().takePendingOpen()
+
+export const cardSaved = (cardId: string) => bridge().cardSaved(cardId)
+
+export const onStickiesChanged = (callback: (ids: string[]) => void) => bridge().onStickiesChanged(callback)
+
+export const onCardSaved = (callback: (cardId: string) => void) => bridge().onCardSaved(callback)
+
+export const onOpenCard = (callback: (cardId: string) => void) => bridge().onOpenCard(callback)

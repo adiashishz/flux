@@ -13,8 +13,8 @@ export interface LinkProvider {
   columnTitle: string | null
   search: (query: string) => Promise<Omit<SearchResult, "score">[]>
   createCard: (title: string) => Promise<{ id: string; title: string }>
-  /** The / menu's "Due date" item opens the note's due date picker. */
-  openDueDate: () => void
+  /** The / menu's "Due date" item opens the note's due date picker; left out where there is none (a sticky). */
+  openDueDate?: () => void
 }
 
 export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvider | null } }>({

@@ -60,6 +60,10 @@ interface TipTapEditorProps {
   onChange: (json: string, plainText: string) => void
   /** Called once after the stored value is loaded, with the same shape as onChange. */
   onLoad?: (json: string, plainText: string) => void
+  /** false: read only, without the toolbar (a note stuck to the screen is edited there). */
+  editable?: boolean
+  /** Smaller toolbar and minimum height, for a sticky note's window. */
+  compact?: boolean
 }
 
 const TOOLBAR = [
@@ -72,8 +76,9 @@ const TOOLBAR = [
   { icon: CheckSquare, label: "Checklist (Ctrl+Shift+9)", action: (e: any) => e.chain().focus().toggleTaskList().run(), isActive: (e: any) => e.isActive("taskList") },
 ]
 
-export function TipTapEditor({ value, onChange, onLoad, linkProvider }: TipTapEditorProps) {
+export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable = true, compact = false }: TipTapEditorProps) {
   const editor = useEditor({
+    editable,
     extensions: [
       // StarterKit v3 already includes Underline (adding it again logged a duplicate-extension warning).
       StarterKit,
@@ -95,16 +100,21 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider }: TipTapEd
     },
     editorProps: {
       attributes: {
-        class: "outline-none min-h-[240px] tiptap-content",
+        class: cn("outline-none tiptap-content", compact ? "min-h-[120px]" : "min-h-[240px]"),
       },
     },
   })
 
   if (!editor) return null
+  if (!editable) return <EditorContent editor={editor} />
 
   return (
-    <div className="flex flex-col gap-4">
-      <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 border-b border-border-subtle pb-2">
+    <div className={cn("flex flex-col", compact ? "gap-2.5" : "gap-4")}>
+      <div
+        role="toolbar"
+        aria-label="Formatting"
+        className={cn("flex items-center gap-0.5 border-b border-border-subtle", compact ? "pb-1.5" : "pb-2")}
+      >
         {TOOLBAR.map(({ icon: Icon, label, action, isActive }) => (
           <Tooltip key={label}>
             <TooltipTrigger
@@ -115,7 +125,8 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider }: TipTapEd
                   aria-pressed={isActive(editor)}
                   onMouseDown={(e) => { e.preventDefault(); action(editor) }}
                   className={cn(
-                    "grid size-7 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text",
+                    "grid place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text",
+                    compact ? "size-6" : "size-7",
                     isActive(editor) && "bg-hover text-text"
                   )}
                 />

@@ -3,6 +3,7 @@ import fs from "node:fs"
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron"
 import { Backend, BackendError, ORIGIN } from "./backend"
 import { getAutostart, MINIMIZED_FLAG, setAutostart } from "./autostart"
+import { closeSticky, openSticky, restoreStickies, stuckIds } from "./stickies"
 import {
   aiEnvironment,
   getAiSettings,
@@ -15,6 +16,21 @@ import {
 
 app.setName("Flux")
 
+/**
+ * Sticky notes stay on top of other windows, which GNOME on Wayland doesn't allow apps to ask for: under
+ * XWayland it works. Chromium picks the display backend once, at launch, so restart once with the flag
+ * (before any window exists). FLUX_NATIVE_WAYLAND=1 keeps native Wayland, and stickies act like normal windows.
+ */
+const relaunching =
+  process.platform === "linux" &&
+  process.env.XDG_SESSION_TYPE === "wayland" &&
+  !process.env.FLUX_NATIVE_WAYLAND &&
+  !process.argv.some((arg) => arg.startsWith("--ozone-platform"))
+if (relaunching) {
+  app.relaunch({ args: [...process.argv.slice(1), "--ozone-platform=x11"] })
+  app.exit(0)
+}
+
 /** ~/.local/share/flux on Linux: the database, embedding model, backups and logs. */
 function dataDirectory() {
   const base = process.env.XDG_DATA_HOME || path.join(app.getPath("home"), ".local", "share")
@@ -25,16 +41,44 @@ const dataDir = dataDirectory()
 const backend = new Backend(dataDir, aiEnvironment)
 let window: BrowserWindow | null = null
 let quitting = false
+let backendReady = false
+/** A card a sticky asked to open while the main window was closed; the new window picks it up. */
+let pendingOpen: string | null = null
 
-if (!app.requestSingleInstanceLock()) {
+const CARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ICON = path.join(__dirname, "..", "resources", "icon.png")
+const PRELOAD = path.join(__dirname, "preload.js")
+
+if (relaunching) {
+  // Exiting: the relaunched process does the work.
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on("second-instance", () => {
-    if (!window) return
-    if (window.isMinimized()) window.restore()
-    window.focus()
-  })
+  app.on("second-instance", () => showMainWindow())
   app.whenReady().then(launch)
+}
+
+/** Bring the main window forward, opening it again if it was closed while stickies stayed up. */
+function showMainWindow() {
+  if (!window) {
+    if (!backendReady) return
+    window = createWindow()
+    window.loadURL(`${ORIGIN}/`)
+  }
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+function stickyOptions(cardId: string) {
+  return {
+    url: `${ORIGIN}/sticky/${cardId}`,
+    preload: PRELOAD,
+    icon: ICON,
+    guard: guardNavigation,
+    onChange: () => window?.webContents.send("flux:stickies-changed", stuckIds()),
+    isQuitting: () => quitting,
+  }
 }
 
 function loadingPage(message: string) {
@@ -52,12 +96,12 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: "Flux",
-    icon: path.join(__dirname, "..", "resources", "icon.png"),
+    icon: ICON,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#191918" : "#FBFBFA",
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
+      preload: PRELOAD,
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -70,7 +114,20 @@ function createWindow() {
   win.once("ready-to-show", () => (minimized ? win.showInactive() : win.show()))
   if (minimized) win.once("show", () => win.minimize())
 
-  // Links to anything but Flux itself open in the browser.
+  guardNavigation(win)
+
+  win.on("close", () => {
+    const { x, y, width, height } = win.getNormalBounds()
+    saveWindowBounds({ x, y, width, height, maximized: win.isMaximized() })
+  })
+  win.on("closed", () => {
+    window = null
+  })
+  return win
+}
+
+/** Links to anything but Flux itself open in the browser. Shared by the main window and the stickies. */
+function guardNavigation(win: BrowserWindow) {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:/.test(url)) shell.openExternal(url)
     return { action: "deny" }
@@ -81,15 +138,6 @@ function createWindow() {
       if (/^https?:/.test(url)) shell.openExternal(url)
     }
   })
-
-  win.on("close", () => {
-    const { x, y, width, height } = win.getNormalBounds()
-    saveWindowBounds({ x, y, width, height, maximized: win.isMaximized() })
-  })
-  win.on("closed", () => {
-    window = null
-  })
-  return win
 }
 
 /** No File or Edit menu (the app has its own shortcuts); zoom, full screen and dev tools stay on their keys. */
@@ -128,6 +176,35 @@ function registerIpc() {
   })
   ipcMain.handle("flux:get-autostart", () => getAutostart())
   ipcMain.handle("flux:set-autostart", (_event, enabled: boolean) => setAutostart(enabled === true))
+
+  // Sticky notes (stickies.ts).
+  ipcMain.handle("flux:sticky-list", () => stuckIds())
+  ipcMain.handle("flux:sticky-open", (_event, cardId: unknown) => {
+    if (typeof cardId === "string" && CARD_ID.test(cardId)) openSticky(cardId, stickyOptions(cardId))
+  })
+  ipcMain.handle("flux:sticky-close", (_event, cardId: unknown) => {
+    if (typeof cardId === "string") closeSticky(cardId)
+  })
+  // A sticky saved its note: the other windows refresh what they show of it.
+  ipcMain.on("flux:card-saved", (event, cardId: unknown) => {
+    if (typeof cardId !== "string") return
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.webContents !== event.sender) win.webContents.send("flux:card-saved", cardId)
+    }
+  })
+  // "Open in Flux" from a sticky: show the card in the main window.
+  ipcMain.handle("flux:open-in-main", (_event, cardId: unknown) => {
+    if (typeof cardId !== "string" || !CARD_ID.test(cardId)) return
+    const reopening = !window
+    if (reopening) pendingOpen = cardId
+    showMainWindow()
+    if (!reopening) window?.webContents.send("flux:open-card", cardId)
+  })
+  ipcMain.handle("flux:take-pending-open", () => {
+    const cardId = pendingOpen
+    pendingOpen = null
+    return cardId
+  })
 }
 
 async function launch() {
@@ -151,7 +228,9 @@ async function launch() {
     app.exit(1)
     return
   }
+  backendReady = true
   window?.loadURL(`${ORIGIN}/`)
+  restoreStickies(stickyOptions)
 }
 
 app.on("window-all-closed", () => app.quit())

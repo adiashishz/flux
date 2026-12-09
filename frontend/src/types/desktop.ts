@@ -36,6 +36,22 @@ export interface FluxDesktopBridge {
   openLogsFolder(): Promise<string>
   getAutostart(): Promise<DesktopAutostart>
   setAutostart(enabled: boolean): Promise<DesktopAutostart>
+  // Sticky notes: a note in a small window that stays on top of other apps (desktop/src/stickies.ts).
+  /** Ids of the cards stuck right now */
+  getStickies(): Promise<string[]>
+  /** Stick a note, or bring its sticky forward if it already is */
+  stickNote(cardId: string): Promise<void>
+  unstickNote(cardId: string): Promise<void>
+  /** From a sticky: show the card in the main window (reopening it if it was closed) */
+  openInMain(cardId: string): Promise<void>
+  /** The card a sticky asked to open while the main window was closed, once */
+  takePendingOpen(): Promise<string | null>
+  /** From a sticky: its note was saved, so other windows should refresh it */
+  cardSaved(cardId: string): void
+  /** Each returns an unsubscribe function */
+  onStickiesChanged(callback: (ids: string[]) => void): () => void
+  onCardSaved(callback: (cardId: string) => void): () => void
+  onOpenCard(callback: (cardId: string) => void): () => void
 }
 
 declare global {

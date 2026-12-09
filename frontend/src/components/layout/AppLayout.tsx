@@ -6,10 +6,13 @@ import { AIPanel } from "@/features/ai/AIPanel"
 import { SearchDialog } from "@/features/search/SearchDialog"
 import { Toaster } from "@/components/common/Toaster"
 import { useApplyTheme } from "@/hooks/useApplyTheme"
+import { useDesktopSync } from "@/hooks/useDesktopSync"
 import { rememberLastBoard } from "@/features/settings/startPage"
 
 export function AppLayout() {
   useApplyTheme()
+  // Desktop app: sticky notes saved elsewhere, and "Open in Flux" from a sticky.
+  useDesktopSync()
   const location = useLocation()
   const navigate = useNavigate()
 

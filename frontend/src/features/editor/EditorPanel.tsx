@@ -10,6 +10,7 @@ import {
   FileText,
   Maximize2,
   Minimize2,
+  StickyNote,
   X,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -24,6 +25,8 @@ import {
 } from "@/hooks/queries/useCards"
 import { useOpenCard } from "@/hooks/useOpenCard"
 import { useCreateNote } from "@/hooks/queries/useNotes"
+import { useStickies } from "@/hooks/queries/useStickies"
+import * as desktopApi from "@/services/desktopApi"
 import { cardPlace } from "@/utils/cardPlace"
 import * as cardsApi from "@/services/cardsApi"
 import { NoteLinkContext } from "./extensions/noteLinkContext"
@@ -84,6 +87,9 @@ export function EditorPanel() {
   const [dueOpen, setDueOpen] = useState(false)
 
   const { data: card, isError: cardMissing } = useCard(selectedCardId)
+  // Desktop app: a note stuck to the screen is edited in its sticky; here it's read only.
+  const { canStick, isStuck } = useStickies()
+  const stuck = isStuck(card?.id)
   const { data: board } = useBoard(boardId)
   const update = useUpdateCard(boardId, { autosave: true })
   const { mutate: updateCard } = update
@@ -152,8 +158,11 @@ export function EditorPanel() {
     }
   }, [selectedCardId])
 
+  // Also when the note is stuck or unstuck: start again from the server's copy (fetched before the
+  // stuck set changes, see useDesktopSync).
   useEffect(() => {
     if (!card) return
+    if (stuck) flushPendingContent()
     initialized.current = false
     liveCardId.current = card.id
     setTitle(card.title)
@@ -166,12 +175,12 @@ export function EditorPanel() {
     noteChanged(card.content_markdown)
     const t = setTimeout(() => { initialized.current = true }, 0)
     return () => clearTimeout(t)
-  }, [card?.id])
+  }, [card?.id, stuck])
 
   const debouncedContent = useDebounce(content, SAVE_DELAY_MS)
 
   useEffect(() => {
-    if (!initialized.current || !card) return
+    if (!initialized.current || !card || stuck) return
     if (debouncedContent === savedContent.current) return
     savedContent.current = debouncedContent
     // The server derives the preview and checklist counts from the note.
@@ -234,6 +243,13 @@ export function EditorPanel() {
 
   function handlePin() {
     if (card) updateCard({ id: card.id, data: { pinned: !card.pinned } })
+  }
+
+  /** Stick the note to the screen (or bring its sticky forward); what was just typed is saved first. */
+  function handleStick() {
+    if (!card) return
+    flushPendingContent()
+    void desktopApi.stickNote(card.id)
   }
 
   function stopAutosave() {
@@ -328,6 +344,8 @@ export function EditorPanel() {
     onPin: handlePin,
     // A deleted note's page has nothing left to show.
     onDeleted: page ? () => navigate("/") : undefined,
+    onStick: canStick && card?.kind === "note" ? handleStick : undefined,
+    stuck,
   }
   const wide = focus || page
 
@@ -364,8 +382,29 @@ export function EditorPanel() {
               wide ? "max-w-[720px] pt-14 pb-28" : "max-w-[600px] pt-11 pb-20"
             )}
           >
+            {stuck && (
+              <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-border bg-sidebar px-3.5 py-2.5 text-[13px] text-text-2">
+                <StickyNote size={15} aria-hidden="true" className="shrink-0 text-text-3" />
+                <span className="min-w-0 flex-1">Stuck to your screen. Edit it there; it's read only here.</span>
+                <button
+                  type="button"
+                  onClick={() => void desktopApi.stickNote(card.id)}
+                  className="rounded-md border border-border bg-surface px-2 py-1 text-[12.5px] font-medium text-text transition-colors hover:bg-hover"
+                >
+                  Bring to front
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void desktopApi.unstickNote(card.id)}
+                  className="rounded-md px-2 py-1 text-[12.5px] font-medium text-text-2 transition-colors hover:bg-hover hover:text-text"
+                >
+                  Unstick
+                </button>
+              </div>
+            )}
             <input
-              value={title}
+              value={stuck ? card.title : title}
+              readOnly={stuck}
               aria-label="Card title"
               onChange={(e) => setTitle(e.target.value)}
               onBlur={commitTitle}
@@ -409,7 +448,9 @@ export function EditorPanel() {
             <div className={wide ? "text-[17px] leading-[1.75]" : "text-base leading-[1.7]"}>
 <NoteLinkContext.Provider value={{ cards: linkCards, onOpen: openCard }}>
                 <TipTapEditor
-                  key={card.id}
+                  // Stuck: read only, and redrawn whenever the sticky's saves arrive.
+                  key={stuck ? `${card.id}:${card.updated_at}:stuck` : card.id}
+                  editable={!stuck}
                   value={card.content_markdown}
                   onChange={handleContentChange}
                   onLoad={handleContentLoad}
@@ -468,6 +509,20 @@ interface HeaderProps {
   beforeDelete: () => void
   onPin: () => void
   onDeleted?: () => void
+  /** Desktop app, notes only: stick to the screen. */
+  onStick?: () => void
+  stuck: boolean
+}
+
+/** "Stick to screen", or "Bring to front" when the note already is. */
+function StickButton({ onStick, stuck }: Pick<HeaderProps, "onStick" | "stuck">) {
+  if (!onStick) return null
+  const label = stuck ? "Stuck to screen: bring to front" : "Stick to screen"
+  return (
+    <IconButton label={label} onClick={onStick}>
+      <StickyNote size={15} className={stuck ? "text-brand" : undefined} />
+    </IconButton>
+  )
 }
 
 function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () => void; onClose: () => void }) {
@@ -489,6 +544,7 @@ function PeekHeader({ onFocus, onClose, ...props }: HeaderProps & { onFocus: () 
         <Maximize2 size={14} aria-hidden="true" />
         Focus
       </button>
+      <StickButton onStick={props.onStick} stuck={props.stuck} />
       {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
       {card && <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} />}
       <IconButton label="Close" onClick={onClose}>
@@ -508,6 +564,7 @@ function PageHeader(props: HeaderProps) {
         Notes
       </span>
       {card && <SaveIndicator state={props.saveState} />}
+      <StickButton onStick={props.onStick} stuck={props.stuck} />
       {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
       {card && (
         <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} onDeleted={props.onDeleted} />
@@ -535,6 +592,7 @@ function FocusHeader({ onExit, ...props }: HeaderProps & { onExit: () => void })
       )}
       <div className="flex-1" />
       {card && <SaveIndicator state={props.saveState} />}
+      <StickButton onStick={props.onStick} stuck={props.stuck} />
       {card && <PinButton pinned={card.pinned} onClick={props.onPin} />}
       {card && <MoreMenu card={card} boardId={props.boardId} beforeDelete={props.beforeDelete} />}
       <button
