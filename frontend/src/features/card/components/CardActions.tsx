@@ -1,11 +1,12 @@
 import { useState } from "react"
-import { PanelRightOpen, Pin, PinOff, Trash2 } from "lucide-react"
+import { PanelRightOpen, Pin, PinOff, StickyNote, Trash2 } from "lucide-react"
 import { EventBoundary } from "@/components/common/EventBoundary"
 import { ActionsMenu, type MenuAction } from "@/components/common/ActionsMenu"
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog"
 import { useDeleteCard, useUpdateCard } from "@/hooks/queries/useCards"
 import { useUIStore } from "@/store/ui"
 import { toast } from "@/store/toast"
+import * as desktopApi from "@/services/desktopApi"
 import type { Card, CardKind } from "@/types"
 
 interface CardActionsProps {
@@ -51,11 +52,15 @@ export function CardActions({
           },
         ]
       : []),
+    // Desktop app: a note in a small window that stays on top of other apps.
+    ...(desktopApi.isDesktop() && card.kind !== "canvas"
+      ? [{ label: "Stick to screen", icon: <StickyNote />, onSelect: () => void desktopApi.stickNote(card.id) }]
+      : []),
     {
       label: `Delete ${noun}…`,
       icon: <Trash2 />,
       role: "delete",
-      separatorBefore: !!onOpen || showPin,
+      separatorBefore: !!onOpen || showPin || desktopApi.isDesktop(),
       onSelect: () => setConfirmDelete(true),
     },
   ]
@@ -67,6 +72,7 @@ export function CardActions({
         setConfirmDelete(false)
         const ui = useUIStore.getState()
         if (ui.selectedCardId === card.id) ui.closeEditor()
+        if (desktopApi.isDesktop()) void desktopApi.unstickNote(card.id)
         toast.success(`${noun === "note" ? "Note" : "Card"} “${card.title}” deleted`)
         onDeleted?.()
       },

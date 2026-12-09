@@ -43,7 +43,7 @@ function run(editor: Editor, range: Range, action: SlashAction, provider: LinkPr
     case "link": return chain.insertContent("[[").run()
     case "due":
       chain.run()
-      provider?.openDueDate()
+      provider?.openDueDate?.()
       return true
   }
 }
@@ -65,7 +65,10 @@ export const SlashCommands = Extension.create<{ provider: { current: LinkProvide
         char: "/",
         // Not inside code, and only at the start of a word (so URLs and dates like 1/2 are left alone).
         allow: ({ editor }) => !editor.isActive("codeBlock"),
-        items: ({ query }) => filterSlashItems(query).map((item) => ({ ...item, icon: ICONS[item.action] })),
+        items: ({ query }) =>
+          filterSlashItems(query)
+            .filter((item) => item.action !== "due" || !!provider.current?.openDueDate)
+            .map((item) => ({ ...item, icon: ICONS[item.action] })),
         command: ({ editor, range, props: item }) => {
           run(editor, range, item.action, provider.current)
         },

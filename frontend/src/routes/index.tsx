@@ -7,6 +7,7 @@ import { HomePage } from "@/features/home/HomePage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { NotePage } from "@/features/notes/NotePage"
+import { StickyPage } from "@/features/sticky/StickyPage"
 import { startPageLoader } from "@/features/settings/startPage"
 
 export const router = createBrowserRouter([
@@ -34,4 +35,6 @@ export const router = createBrowserRouter([
       },
     ],
   },
+  // A note stuck to the screen: the desktop app's small always-on-top window (desktop/src/stickies.ts).
+  { path: "/sticky/:cardId", element: <StickyPage /> },
 ])

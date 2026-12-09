@@ -38,6 +38,7 @@ The page itself never sees the token. Links to other sites open in your browser.
 | Embedding model (downloaded on first use, about 65 MB) | `~/.local/share/flux/models/` |
 | Logs | `~/.local/share/flux/logs/backend.log` (Django), `backend-output.log` (process output) |
 | Settings, window size | `~/.config/Flux/settings.json` |
+| Stuck notes and where they sit | `~/.config/Flux/stickies.json` |
 | Start at login (when on) | `~/.config/autostart/flux.desktop` |
 | AI API key | in `settings.json`, encrypted with Electron `safeStorage` (GNOME Keyring / KWallet through libsecret) |
 | The app | `/opt/Flux/`, started by `/usr/bin/flux` |
@@ -55,6 +56,15 @@ The page itself never sees the token. Links to other sites open in your browser.
   - If there's no system keyring, the page says the key has only light protection.
 - **Shortcuts:** every key, from `frontend/src/features/settings/shortcuts.ts`.
 - **About:** the version, and buttons that open the data and logs folders.
+
+## Sticky notes
+
+Any note (a standalone note or a board card, not a canvas) can be **stuck to the screen**: the sticky-note button in the note's header, or a card's ⋯ menu → **Stick to screen**. It opens in a small window that stays on top of other apps (`desktop/src/stickies.ts`, page `/sticky/:cardId`, `features/sticky/StickyPage.tsx`).
+
+- Drag it by its top bar; resize from the edges. Each sticky remembers its place, and the ones open when Flux quits come back at the next start.
+- × closes it, which unsticks the note. ↗ opens the card in the main window (reopening the main window if you closed it; Flux keeps running while a sticky is open).
+- While a note is stuck, the main window shows it read only with **Bring to front** / **Unstick**, so two editors never overwrite each other. The sticky tells the main window when it saves (`flux:card-saved`), and the main window refreshes a moment after the typing stops. On unstick it refetches the note before making it editable.
+- **Wayland:** GNOME doesn't let Wayland apps keep a window on top, so on a Wayland session Flux restarts itself once under XWayland (`--ozone-platform=x11`) before opening any window. `FLUX_NATIVE_WAYLAND=1` skips that; stickies then act like ordinary windows.
 
 ## AI
 
