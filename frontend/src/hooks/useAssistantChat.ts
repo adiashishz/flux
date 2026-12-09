@@ -4,6 +4,7 @@ import * as aiApi from "@/services/aiApi"
 import * as cardsApi from "@/services/cardsApi"
 import { boardKeys } from "@/hooks/queries/useBoards"
 import { cardKeys } from "@/hooks/queries/useCards"
+import { noteKeys } from "@/hooks/queries/useNotes"
 import { useUIStore } from "@/store/ui"
 import {
   applyEvent,
@@ -103,7 +104,9 @@ export function useAssistantChat(boardId?: string) {
       setConfirmation(messageId, confirmation.cardId, "deleting")
       try {
         await cardsApi.deleteCard(confirmation.cardId)
-        qc.invalidateQueries({ queryKey: boardKeys.detail(confirmation.boardId) })
+        if (confirmation.boardId) qc.invalidateQueries({ queryKey: boardKeys.detail(confirmation.boardId) })
+        else qc.invalidateQueries({ queryKey: noteKeys.all })
+        qc.invalidateQueries({ queryKey: cardKeys.pinned })
         qc.removeQueries({ queryKey: cardKeys.detail(confirmation.cardId) })
         setConfirmation(messageId, confirmation.cardId, "deleted")
       } catch {

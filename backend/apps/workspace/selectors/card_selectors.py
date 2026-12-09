@@ -12,6 +12,25 @@ def list_pinned_cards():
     )
 
 
+def list_notes():
+    """Standalone notes (cards on no board), newest first."""
+    return Card.objects.filter(column__isnull=True).order_by("-created_at")
+
+
+def card_location(card):
+    """Where a card lives, for payloads. All None for a standalone note."""
+    column = card.column
+    if column is None:
+        return {"column_id": None, "column_title": None, "board_id": None, "board_title": None, "workspace_id": None}
+    return {
+        "column_id": str(column.id),
+        "column_title": column.title,
+        "board_id": str(column.board_id),
+        "board_title": column.board.title,
+        "workspace_id": str(column.board.workspace_id) if column.board.workspace_id else None,
+    }
+
+
 LOOKUP_LIMIT = 50
 
 

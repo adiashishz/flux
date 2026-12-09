@@ -1,23 +1,20 @@
-import { useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { ArrowRight, Clock, Plus } from "lucide-react"
+import { useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { FileText, Plus } from "lucide-react"
 import { useHome } from "@/hooks/queries/useHome"
-import { boardPath, useOpenCard } from "@/hooks/useOpenCard"
+import { useCreateNote } from "@/hooks/queries/useNotes"
+import { boardPath, notePath, useOpenCard } from "@/hooks/useOpenCard"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import { useUIStore } from "@/store/ui"
 import { cn } from "@/lib/utils"
-import relativeTime from "@/utils/relativeTime"
-import { parseISODate } from "@/utils/dueDate"
 import { BoardRow } from "@/features/board/components/BoardRow"
 import { BoardDialog } from "@/features/board/components/BoardDialog"
 import { QuickCapture } from "./components/QuickCapture"
-import { ThisWeek } from "./components/ThisWeek"
-import { greeting, groupThisWeek, summarySentence } from "./homeLogic"
-import type { HomeCard } from "@/types"
+import { NoteList } from "./components/NoteList"
+import { homeSubtitle } from "./homeLogic"
 
-const BOARD_LIMIT = 6
-
-/** Home — today. DATA OWNER: one request (GET /home/) feeds every section. */
+/** Home: your boards and notes, and a quick capture. The greeting and what's due live on the Dashboard.
+ *  DATA OWNER: one request (GET /home/). */
 export function HomePage() {
   usePageTitle("Home")
   const { data, isLoading, isError } = useHome()
@@ -25,33 +22,35 @@ export function HomePage() {
   const navigate = useNavigate()
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const [newBoardOpen, setNewBoardOpen] = useState(false)
+  const { mutate: createNote, isPending: creatingNote } = useCreateNote()
 
-  const now = new Date()
-  const today = (data && parseISODate(data.today)) || now
-  const groups = useMemo(() => (data ? groupThisWeek(data.this_week, today) : []), [data])
+  function newNote() {
+    createNote(undefined, { onSuccess: (note) => navigate(notePath(note.id)) })
+  }
 
   return (
     <div className="h-full overflow-y-auto bg-bg">
-      <div className={cn("mx-auto flex w-full max-w-[1120px] flex-col gap-7 pt-14 pb-16", sidebarOpen ? "px-10" : "px-16")}>
-        <header className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium text-text-3">
-            {today.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
-          </span>
-          <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">{greeting(now)}</h1>
-          <p className="mt-0.5 max-w-160 min-h-6 text-base leading-[1.55] text-text-2">
-            {data &&
-              summarySentence(data.summary).map((part, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    part.emphasis === "strong" && "font-semibold text-text",
-                    part.emphasis === "warning" && "font-semibold text-warning-ink"
-                  )}
-                >
-                  {part.text}
-                </span>
-              ))}
-          </p>
+      <div className={cn("mx-auto flex w-full max-w-[1120px] flex-col gap-7 pt-12 pb-16", sidebarOpen ? "px-10" : "px-16")}>
+        <header className="flex flex-wrap items-end gap-3">
+          <div className="flex min-w-60 flex-1 flex-col gap-1.5">
+            <h1 className="text-[34px] leading-[1.15] font-[650] tracking-[-0.028em] text-text">Home</h1>
+            <p className="min-h-6 text-[15px] text-text-2">{data && homeSubtitle(data.boards, data.notes.length)}</p>
+          </div>
+          <button
+            onClick={newNote}
+            disabled={creatingNote}
+            className="flex h-8.5 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-[13px] font-medium text-text transition-colors hover:bg-hover disabled:opacity-60"
+          >
+            <FileText size={14} aria-hidden="true" />
+            New note
+          </button>
+          <button
+            onClick={() => setNewBoardOpen(true)}
+            className="flex h-8.5 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-[13px] font-medium text-on-ink transition-opacity hover:opacity-90"
+          >
+            <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+            New board
+          </button>
         </header>
 
         {isError && <p className="text-sm text-danger">Could not load Home. Is the API running?</p>}
@@ -63,106 +62,38 @@ export function HomePage() {
             <QuickCapture boards={data.boards} onOpenCard={openCard} />
 
             <div className="flex flex-wrap items-start gap-7">
-              {/* Left */}
-              <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-7">
-                <ThisWeek groups={groups} onOpen={openCard} />
-
-                <section aria-labelledby="boards-h" className="flex flex-col gap-2.5">
-                  <div className="flex items-center gap-2">
-                    <h2 id="boards-h" className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-text">
-                      Boards
-                    </h2>
-                    <Link
-                      to="/dashboard"
-                      className="flex h-7.5 items-center gap-1 rounded-md px-2 text-[13px] text-text-2 transition-colors hover:bg-hover hover:text-text"
-                    >
-                      Dashboard <ArrowRight size={13} aria-hidden="true" />
-                    </Link>
-                    <button
-                      onClick={() => setNewBoardOpen(true)}
-                      className="flex h-7.5 items-center gap-1.5 rounded-lg bg-ink px-3 text-[13px] font-medium text-on-ink transition-opacity hover:opacity-90"
-                    >
-                      <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
-                      New board
-                    </button>
+              <section aria-labelledby="boards-h" className="flex min-w-0 flex-[999_1_480px] flex-col gap-2.5">
+                <div className="flex h-7.5 items-center">
+                  <h2 id="boards-h" className="text-[15px] font-semibold tracking-[-0.01em] text-text">
+                    Boards
+                  </h2>
+                </div>
+                {data.boards.length === 0 ? (
+                  <p className="rounded-[14px] border border-dashed border-border-strong px-4 py-6 text-sm text-text-3">
+                    No boards yet.
+                  </p>
+                ) : (
+                  // Scrolls inside the section, so a long board list doesn't push the page down.
+                  <div className="max-h-[max(320px,calc(100vh-380px))] overflow-y-auto overscroll-contain rounded-[14px] border border-border">
+                    {data.boards.map((board) => (
+                      <BoardRow
+                        key={board.id}
+                        board={board}
+                        subtitle={board.workspace_title ?? "Personal"}
+                        onOpen={() => navigate(boardPath(board.id, board.workspace_id))}
+                        className="border-t border-border-subtle bg-surface first:border-t-0"
+                      />
+                    ))}
                   </div>
-                  {data.boards.length === 0 ? (
-                    <p className="rounded-[14px] border border-dashed border-border-strong px-4 py-6 text-sm text-text-3">
-                      No boards yet.
-                    </p>
-                  ) : (
-                    <div className="overflow-hidden rounded-[14px] border border-border">
-                      {data.boards.slice(0, BOARD_LIMIT).map((board) => (
-                        <BoardRow
-                          key={board.id}
-                          board={board}
-                          subtitle={board.workspace_title ?? "Personal"}
-                          onOpen={() => navigate(boardPath(board.id, board.workspace_id))}
-                          className="border-t border-border-subtle bg-surface first:border-t-0"
-                        />
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </div>
-
-              {/* Right */}
-              <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-7">
-                <section aria-labelledby="recent-h" className="flex flex-col gap-2.5">
-                  <div className="flex items-center gap-2">
-                    <span aria-hidden="true" className="size-2 rounded-full bg-brand" />
-                    <h2 id="recent-h" className="flex-1 text-[15px] font-semibold tracking-[-0.01em] text-text">
-                      In progress
-                    </h2>
-                    <span className="text-[12.5px] text-text-3">recently edited</span>
-                  </div>
-                  {data.recent.length === 0 ? (
-                    <p className="px-2.5 text-sm text-text-3">Nothing open.</p>
-                  ) : (
-                    <ul className="flex flex-col gap-0.5">
-                      {data.recent.map((card) => (
-                        <li key={card.id}>
-                          <CardLink card={card} onOpen={openCard} meta={`${card.board_title} · ${relativeTime(card.updated_at)}`} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-
-                {data.quiet.length > 0 && (
-                  <section
-                    aria-labelledby="quiet-h"
-                    className="flex flex-col gap-2 rounded-[14px] border border-warning-border bg-warning-soft px-3.5 pt-3.5 pb-2.5"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Clock size={15} className="text-warning-ink" aria-hidden="true" />
-                      <h2 id="quiet-h" className="text-sm font-semibold text-warning-ink">
-                        Gone quiet
-                      </h2>
-                    </div>
-                    <p className="text-[12.5px] leading-[1.45] text-warning-ink/80">Not done, and untouched for 14+ days.</p>
-                    <ul>
-                      {data.quiet.map((card) => (
-                        <li key={card.id} className="flex items-center gap-2.5 border-t border-warning-border py-2">
-                          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="truncate text-[13.5px] font-medium text-text">{card.title}</span>
-                            <span className="truncate text-xs text-warning-ink/80">
-                              {card.board_title} · {card.column_title} · {relativeTime(card.updated_at)}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => openCard(card)}
-                            aria-label={`Open ${card.title}`}
-                            className="shrink-0 rounded-md border border-warning-border bg-surface px-2 py-1 text-[12.5px] font-medium text-warning-ink transition-opacity hover:opacity-85"
-                          >
-                            Open
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
                 )}
+              </section>
+
+              <div className="min-w-0 flex-[1_1_280px]">
+                <NoteList
+                  notes={data.notes}
+                  onOpen={(note) => openCard({ id: note.id, board_id: null })}
+                  onNew={newNote}
+                />
               </div>
             </div>
           </>
@@ -171,19 +102,6 @@ export function HomePage() {
 
       <BoardDialog open={newBoardOpen} onClose={() => setNewBoardOpen(false)} />
     </div>
-  )
-}
-
-function CardLink({ card, meta, onOpen }: { card: HomeCard; meta: string; onOpen: (card: HomeCard) => void }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(card)}
-      className="flex w-full flex-col gap-0.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-hover"
-    >
-      <span className="text-[13.5px] leading-[1.4] font-medium text-text">{card.title}</span>
-      <span className="text-xs text-text-3">{meta}</span>
-    </button>
   )
 }
 

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import { useNavigate } from "react-router-dom"
 import { FileText, Search, Sparkles } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { useUIStore } from "@/store/ui"
@@ -7,7 +6,8 @@ import { useSemanticSearch } from "@/hooks/queries/useSemanticSearch"
 import { cn } from "@/lib/utils"
 import { MOD_KEY } from "@/utils/platform"
 import { previewText } from "@/utils/notePreview"
-import { canvasPath } from "@/hooks/useOpenCard"
+import { useOpenCard } from "@/hooks/useOpenCard"
+import { cardPlace } from "@/utils/cardPlace"
 import { CanvasTile } from "@/components/common/CanvasTile"
 import { MATCH_LABELS, matchStrength } from "./matchStrength"
 import type { SearchResult } from "@/types"
@@ -23,10 +23,8 @@ function Kbd({ children }: { children: React.ReactNode }) {
 export function SearchDialog() {
   const open = useUIStore((s) => s.searchOpen)
   const setSearchOpen = useUIStore((s) => s.setSearchOpen)
-  const setSelectedCard = useUIStore((s) => s.setSelectedCard)
-  const openEditor = useUIStore((s) => s.openEditor)
+  const openCard = useOpenCard()
   const askAi = useUIStore((s) => s.askAi)
-  const navigate = useNavigate()
   const [input, setInput] = useState("")
   const [query, setQuery] = useState("")
   const [highlight, setHighlight] = useState(0)
@@ -73,13 +71,7 @@ export function SearchDialog() {
   }
 
   function openResult(result: SearchResult) {
-    if (result.kind === "canvas") {
-      navigate(canvasPath(result.board_id, result.id))
-    } else {
-      navigate(`/boards/${result.board_id}`)
-      setSelectedCard(result.id)
-      openEditor()
-    }
+    openCard(result)
     handleOpenChange(false)
   }
 
@@ -179,7 +171,7 @@ export function SearchDialog() {
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-sm font-[550] text-text">{result.title}</span>
                     <span className="shrink-0 text-xs whitespace-nowrap text-text-3">
-                      {result.board_title} · {result.column_title}
+                      {cardPlace(result)}
                     </span>
                   </div>
                   {snippet && <span className="truncate text-[13px] leading-normal text-text-2">{snippet}</span>}

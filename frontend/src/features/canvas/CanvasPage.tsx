@@ -201,7 +201,7 @@ export function CanvasPage() {
           onRename={(title) => updateCard({ id: card.id, data: { title } })}
           onMove={(columnId) => {
             const destination = board?.columns.find((c) => c.id === columnId)
-            if (!destination || columnId === card.column_id) return
+            if (!destination || !card.column_id || columnId === card.column_id) return
             moveCard({
               id: card.id,
               payload: { source_column_id: card.column_id, destination_column_id: columnId, destination_index: destination.cards.length },

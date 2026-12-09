@@ -6,6 +6,7 @@ import { WorkspaceList } from "@/features/workspace/WorkspaceList"
 import { HomePage } from "@/features/home/HomePage"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { SettingsPage } from "@/features/settings/SettingsPage"
+import { NotePage } from "@/features/notes/NotePage"
 import { startPageLoader } from "@/features/settings/startPage"
 
 export const router = createBrowserRouter([
@@ -21,6 +22,8 @@ export const router = createBrowserRouter([
       { path: "boards", element: <Navigate to="/dashboard" replace /> },
       { path: "boards/:id", element: <BoardView /> },
       { path: "settings", element: <SettingsPage /> },
+      // A standalone note (a card on no board); the EditorPanel shows it full page.
+      { path: "notes/:cardId", element: <NotePage /> },
       { path: "workspaces", element: <WorkspaceList /> },
       { path: "workspaces/:workspaceId", element: <BoardList /> },
       { path: "workspaces/:workspaceId/boards/:id", element: <BoardView /> },

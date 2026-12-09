@@ -41,6 +41,11 @@ class CardService:
         )
 
     @staticmethod
+    def create_note(title, description=""):
+        """A standalone note: a note card on no board."""
+        return Card.objects.create(column=None, title=title, description=description, kind=NOTE)
+
+    @staticmethod
     @transaction.atomic
     def update_card(card_id, **fields):
         try:
@@ -132,6 +137,8 @@ class CardService:
         except Card.DoesNotExist:
             raise ValidationError({"card_id": "Card not found."})
 
+        if card.column_id is None:
+            raise ValidationError({"card_id": "A standalone note can't be moved to a board."})
         if str(card.column_id) != str(source_column_id):
             raise ValidationError({"source_column_id": "Card does not belong to source column."})
 

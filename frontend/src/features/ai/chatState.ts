@@ -11,7 +11,8 @@ export interface ToolActivity {
 export interface PendingDelete {
   cardId: string
   title: string
-  boardId: string
+  /** null for a standalone note */
+  boardId: string | null
   state: "pending" | "deleting" | "deleted" | "cancelled" | "failed"
 }
 

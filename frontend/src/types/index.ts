@@ -74,24 +74,45 @@ export interface Card {
   updated_at: string
 }
 
+/** Where a card lives. All null for a standalone note (a note on no board, listed under Notes). */
+export interface CardPlace {
+  column_title: string | null
+  board_id: string | null
+  board_title: string | null
+  workspace_id: string | null
+}
+
 /** A pinned card with enough board context to open it from the sidebar. */
-export interface PinnedCard {
+export interface PinnedCard extends CardPlace {
   id: string
   kind: CardKind
   title: string
   due_date: string | null
-  column_title: string
-  board_id: string
-  board_title: string
-  workspace_id: string | null
   pinned_at: string
 }
 
-export interface CardDetail extends Card {
+export interface CardDetail extends Omit<Card, "column_id"> {
+  /** null for a standalone note */
+  column_id: string | null
   content_markdown: string
   /** The whiteboard of a canvas card; null for notes. */
   canvas: CanvasDoc | null
-  column_title: string
+  column_title: string | null
+}
+
+/** A standalone note in the sidebar's Notes list. */
+export interface Note {
+  id: string
+  kind: CardKind
+  title: string
+  /** The note's first words, plain text */
+  content_preview: string
+  pinned: boolean
+  /** Checklist items, counted by the server on every save */
+  checklist_done: number
+  checklist_total: number
+  created_at: string
+  updated_at: string
 }
 
 /** Stroke colours a canvas shape or arrow can use. */
@@ -167,15 +188,12 @@ export interface BoardDetail extends Board {
   columns: Column[]
 }
 
-export interface SearchResult {
+export interface SearchResult extends CardPlace {
   id: string
   kind: CardKind
   title: string
   content_preview: string
-  column_id: string
-  column_title: string
-  board_id: string
-  board_title: string
+  column_id: string | null
   score: number
 }
 
@@ -188,7 +206,7 @@ export type ChatEvent =
   | { type: "text"; text: string }
   | { type: "tool_call"; id: string; name: string; input: Record<string, unknown> }
   | { type: "tool_result"; id: string; name: string; ok: boolean; result: Record<string, unknown> }
-  | { type: "confirmation_required"; action: "delete_card"; card_id: string; title: string; board_id: string }
+  | { type: "confirmation_required"; action: "delete_card"; card_id: string; title: string; board_id: string | null }
   | { type: "done"; stop_reason: string | null; iterations: number; usage: { input_tokens: number; output_tokens: number } }
   | { type: "error"; message: string }
 
@@ -271,21 +289,11 @@ export interface HomeBoard extends Board {
   columns: { id: string; title: string; is_done: boolean }[]
 }
 
-export interface HomeSummary {
-  open_cards: number
-  active_boards: number
-  due_today: number
-  overdue: number
-  quiet: number
-}
-
 export interface HomeData {
   today: string
-  summary: HomeSummary
-  this_week: HomeCard[]
-  recent: HomeCard[]
-  quiet: HomeCard[]
   boards: HomeBoard[]
+  /** Standalone notes, most recently edited first */
+  notes: Note[]
 }
 
 export type ColumnStatus = "todo" | "in_progress" | "review" | "done"
@@ -317,23 +325,34 @@ export interface DashboardTotals extends StatusCounts {
   overdue: number
 }
 
+/** Open cards (not in a done column) for the Dashboard's summary sentence. */
+export interface DashboardSummary {
+  open_cards: number
+  active_boards: number
+  due_today: number
+  overdue: number
+  quiet: number
+}
+
 export interface DashboardData {
   today: string
+  summary: DashboardSummary
   totals: DashboardTotals
   groups: DashboardGroup[]
   boards: DashboardBoard[]
+  /** Open cards due this week, overdue included, earliest first */
   due: HomeCard[]
+  /** Open cards, most recently edited first */
+  recent: HomeCard[]
+  /** Open cards untouched for 14+ days, oldest first */
+  quiet: HomeCard[]
 }
 
 /** A card as a link target: enough to show its title and open it. */
-export interface CardRef {
+export interface CardRef extends CardPlace {
   id: string
   kind: CardKind
   title: string
-  column_title: string
-  board_id: string
-  board_title: string
-  workspace_id: string | null
 }
 
 export interface Backlink extends CardRef {

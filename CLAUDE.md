@@ -15,7 +15,7 @@ Backend is the single source of truth. Reference patterns from alpha7 at `/home/
 1. **APIView pattern only** — never `ModelViewSet` or `DefaultRouter`
 2. **Integer positions** (1000, 2000, 3000) — never FloatField
 3. **Backend calculates all positions** via `CardService.move_card()` — frontend only sends `card_id`, `source_column_id`, `destination_column_id`, `destination_index`
-4. **EditorPanel stays mounted** in `AppLayout` at all times (conditionally visible, never unmounted)
+4. **EditorPanel stays mounted** in `AppLayout` at all times (conditionally visible, never unmounted). On `/notes/:cardId` it is the note's page (the URL picks the card; `NotePage` renders nothing itself)
 5. **No ViewSets** — each endpoint is a separate `APIView` subclass
 6. **Tailwind v4** — `@tailwindcss/vite` plugin, theme in `src/index.css` `@theme {}` block, NO `tailwind.config.js`
 7. **shadcn/ui** — do not import `@radix-ui` directly in feature code; all primitives via `src/components/ui/`
@@ -97,8 +97,9 @@ make test-sqlite         # backend tests on SQLite, the desktop database
 - **Settings module:** `DJANGO_SETTINGS_MODULE=config.settings.development` (set in `.env`)
 - **Tags and links:** `Tag` is global (names unique ignoring case); cards take `tag_ids`. Notes link to cards with the TipTap node `noteLink` (`attrs.cardId`, `attrs.label`); `CardService.update_card` rebuilds `CardLink` rows from the note on every save. `GET /cards/lookup/?ids=` gives live titles and `GET /cards/:id/backlinks/` the "Linked from" list. Keep the `noteLink` node when changing the editor schema, or saved links break.
 - **Workspaces and boards:** `Workspace.color` uses the tag palette (`constants.COLORS`). Boards are created through `BoardService.create_board` (`template`: `empty` by default, `simple` adds To do / In progress / Done) and updated through `BoardService.update_board` (`pinned` sets `pinned_at`, like cards). `GET /api/v1/boards/pinned/` feeds the sidebar's Pinned section with pinned cards.
-- **Dashboard:** `GET /api/v1/dashboard/` (`selectors/dashboard_selectors.py`). Card status comes from the column title (`constants.column_status`: Done, Review, In progress, else To do). Status colours are the `--color-status-*` tokens, checked with the dataviz palette validator.
-- **Home:** `GET /api/v1/home/` (`selectors/home_selectors.py`) returns everything the Home page shows in one request. "Open" cards are those not in a done column — `apps/workspace/constants.py` (`DONE_COLUMN_TITLES`, shared with plan-my-week). Board list endpoints annotate `card_count` / `done_count` / `last_activity_at` via `board_selectors.with_progress`.
+- **Dashboard:** `GET /api/v1/dashboard/` (`selectors/dashboard_selectors.py`) also carries the open-card lists and summary sentence that used to be on Home: `summary`, `due` (this week, overdue included), `recent`, `quiet` (14+ days untouched). Card status comes from the column title (`constants.column_status`: Done, Review, In progress, else To do). Status colours are the `--color-status-*` tokens, checked with the dataviz palette validator.
+- **Home:** `GET /api/v1/home/` (`selectors/home_selectors.py`) returns `today`, every board (with columns, for quick capture) and the standalone notes (most recently edited first). "Open" cards are those not in a done column — `apps/workspace/constants.py` (`DONE_COLUMN_TITLES`, shared with plan-my-week). Board list endpoints annotate `card_count` / `done_count` / `last_activity_at` via `board_selectors.with_progress`.
+- **Standalone notes:** a card with `column = None` (Sidebar → Notes, `/notes/:cardId`). `GET/POST /api/v1/notes/` (`CardService.create_note`, `card_selectors.list_notes`); edit, pin and delete through `/cards/:id/` like any card. Payloads give `column_id` / `column_title` / `board_id` / `board_title` / `workspace_id` as null for them (`card_selectors.card_location` for hand-built dicts); the frontend labels them with `utils/cardPlace.ts` and `useOpenCard` routes them to their page. They can't be moved to a board yet and the dashboard (`open_cards`) leaves them out. Anything new that reads `card.column` must handle None.
 - **Canvas cards:** `Card.kind` is `note` (default) or `canvas`, fixed at create. A canvas card keeps its whiteboard in `Card.canvas`: `{version: 1, nodes, edges, viewport}` in React Flow's shape (nodes `{id, type, position, width?, height?, parentId?, data}`, edges `{id, source, target, sourceHandle?, targetHandle?, data}`), validated by `services/canvas_content.py` (2,000 nodes, 4,000 edges, 1 MB). The card's note still works (Notes opens the panel). Preview is the note text, else the canvas labels; any node with `data.cardId` becomes a `CardLink`; labels go into search and embeddings. `kind` comes with every card payload (board detail, pinned, home, lookup, backlinks, search) so clicks can route to the canvas; board detail never sends `canvas`. `POST /api/v1/ai/diagrams/` (`apps/ai/services/diagram.py`) returns a diagram (`title`, `nodes`, `edges`) and saves nothing: the client lays it out and inserts it.
 - **Desktop app:** `config.settings.desktop` (SQLite in `~/.local/share/flux`, `BACKGROUND_TASKS = "thread"`, `VECTOR_BACKEND = "numpy"`, `DesktopTokenMiddleware`, Django serves `frontend/dist`). Entry point `backend/desktop_main.py`, served by uvicorn (ASGI). Queue background work with `apps.core.background.enqueue(task, …)`, never `task.delay()`. Anything Postgres-only needs a SQLite path too; `make test-sqlite` must stay green. Modules Django loads by name may need a hidden import in `backend/flux-backend.spec`.
 - **Service layer:** card create, update, and delete live in `CardService` (not in the views), so the HTTP API and the AI tools share one code path
@@ -188,14 +189,15 @@ The Electron shell lives in `desktop/` at the repo root (`src/main.ts` starts th
 
 ### Routes
 ```
-/                                → HomePage (today: summary, quick capture, this week, boards, in progress, gone quiet)
-/dashboard                       → DashboardPage (every board: stat tiles, status bars per workspace, due this week, board grid/list)
+/                                → HomePage (New note / New board, quick capture into a note or any open column, boards, notes)
+/dashboard                       → DashboardPage (date, greeting and summary sentence, stat tiles, this week, recently edited, gone quiet, status bars per workspace, board grid/list)
 /boards                          → redirect to /dashboard
 /boards/:id                      → BoardView (personal board)
 /workspaces                      → WorkspaceList
 /workspaces/:workspaceId         → BoardList (that workspace's boards, drag to reorder)
 /workspaces/:workspaceId/boards/:id → BoardView
 /settings                        → SettingsPage (?tab=general | ai | shortcuts | about)
+/notes/:cardId                   → NotePage (a standalone note, full page; the EditorPanel draws it)
 /boards/:id/canvas/:cardId        → CanvasPage (a canvas card, personal or workspace board; Back returns to the board)
 ```
 

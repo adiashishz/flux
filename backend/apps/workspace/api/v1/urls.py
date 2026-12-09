@@ -11,6 +11,7 @@ from .cards import (
     CardLookupView,
     CardMoveView,
     ColumnCardCreateView,
+    NoteListView,
     PinnedCardListView,
     SearchView,
 )
@@ -35,6 +36,7 @@ urlpatterns = [
     path("cards/<uuid:pk>/backlinks/", CardBacklinksView.as_view(), name="card-backlinks"),
     path("cards/<uuid:pk>/", CardDetailView.as_view(), name="card-detail"),
     path("cards/<uuid:pk>/move/", CardMoveView.as_view(), name="card-move"),
+    path("notes/", NoteListView.as_view(), name="note-list"),
     path("search/", SearchView.as_view(), name="search"),
     path("tags/", TagListView.as_view(), name="tag-list"),
     path("tags/<uuid:pk>/", TagDetailView.as_view(), name="tag-detail"),

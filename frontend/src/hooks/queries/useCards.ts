@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import * as cardsApi from "@/services/cardsApi"
 import { boardKeys } from "./useBoards"
 import { invalidateSummaries } from "./useHome"
+import { noteKeys } from "./useNotes"
 import type { BoardDetail, CardDetail, CardKind } from "@/types"
 
 export const cardKeys = {
@@ -73,9 +74,12 @@ export function useUpdateCard(boardId?: string, { autosave = false }: { autosave
       if ("pinned" in data || "title" in data || "due_date" in data) {
         qc.invalidateQueries({ queryKey: cardKeys.pinned })
       }
+      // The sidebar's Notes list shows standalone notes' titles.
+      if (updatedCard.column_id === null && "title" in data) qc.invalidateQueries({ queryKey: noteKeys.all })
       if (boardId) {
         // The board keeps previews only, not the note or the canvas.
-        const { content_markdown: _note, canvas: _canvas, column_title: _column, ...summary } = updatedCard as CardDetail
+        // column_id too: a card in the board cache always has one, and moves refetch the board anyway.
+        const { content_markdown: _note, canvas: _canvas, column_title: _column, column_id: _columnId, ...summary } = updatedCard as CardDetail
         qc.setQueryData<BoardDetail>(boardKeys.detail(boardId), (old) => {
           if (!old) return old
           return {
@@ -100,6 +104,7 @@ export function useDeleteCard(boardId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: boardKeys.detail(boardId) })
       qc.invalidateQueries({ queryKey: cardKeys.pinned })
+      qc.invalidateQueries({ queryKey: noteKeys.all })
       invalidateSummaries(qc)
     },
   })

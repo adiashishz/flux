@@ -8,6 +8,7 @@ from pgvector.django import CosineDistance
 from apps.ai.models import CardEmbedding
 from apps.ai.services import embeddings, vector_index
 from apps.workspace.models import Card
+from apps.workspace.selectors.card_selectors import card_location
 
 
 _scope = ContextVar("semantic_search_scope", default=None)
@@ -33,17 +34,14 @@ def semantic_search(query, limit=None, card_ids=None):
     scope = _scope.get() if card_ids is None else frozenset(str(card_id) for card_id in card_ids)
 
     ranked = [(UUID(card_id), score) for card_id, score in _rank(query_vector, settings.AI_SEARCH_MIN_SCORE, limit, scope)]
-    cards = Card.objects.select_related("column__board").in_bulk([card_id for card_id, _ in ranked])
+    cards = Card.objects.select_related("column__board__workspace").in_bulk([card_id for card_id, _ in ranked])
     return [
         {
             "id": str(card.id),
             "kind": card.kind,
             "title": card.title,
             "content_preview": card.content_preview,
-            "column_id": str(card.column_id),
-            "column_title": card.column.title,
-            "board_id": str(card.column.board_id),
-            "board_title": card.column.board.title,
+            **card_location(card),
             "score": round(score, 4),
         }
         for card_id, score in ranked

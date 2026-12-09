@@ -199,3 +199,18 @@ def test_the_live_eval_runs_the_model_inside_the_board_scope(monkeypatch):
     run_case(world, next(c for c in load_dataset("tools")["cases"] if c["id"] == "read-only"))
     sent_back = str(provider.calls[1]["messages"])
     assert "Work" in sent_back and "My Real Private Board" not in sent_back
+
+
+def test_tools_handle_standalone_notes():
+    from apps.workspace.services.card_service import CardService
+
+    note = CardService.create_note("Ideas")
+    ok, data = run_tool("update_card", {"card_id": str(note.id), "pinned": True})
+    assert ok and data["board_id"] is None and data["column_id"] is None and data["pinned"] is True
+
+    column = ColumnFactory()
+    ok, data = run_tool("move_card", {"card_id": str(note.id), "destination_column_id": str(column.id)})
+    assert not ok and "standalone note" in data["error"]
+
+    ok, data = run_tool("delete_card", {"card_id": str(note.id)})
+    assert ok and data["board_id"] is None and Card.objects.filter(id=note.id).exists()

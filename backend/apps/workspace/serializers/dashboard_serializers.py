@@ -47,9 +47,20 @@ class DashboardGroupSerializer(serializers.Serializer):
     done = serializers.IntegerField()
 
 
+class DashboardSummarySerializer(serializers.Serializer):
+    open_cards = serializers.IntegerField()
+    active_boards = serializers.IntegerField()
+    due_today = serializers.IntegerField()
+    overdue = serializers.IntegerField()
+    quiet = serializers.IntegerField()
+
+
 class DashboardSerializer(serializers.Serializer):
     today = serializers.DateField()
+    summary = DashboardSummarySerializer()
     totals = DashboardTotalsSerializer()
     groups = DashboardGroupSerializer(many=True)
     boards = DashboardBoardSerializer(many=True)
     due = HomeCardSerializer(many=True)
+    recent = HomeCardSerializer(many=True)
+    quiet = HomeCardSerializer(many=True)

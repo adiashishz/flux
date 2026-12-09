@@ -6,7 +6,8 @@ import type { CardKind } from "@/types"
 interface CardLocation {
   id: string
   kind?: CardKind
-  board_id: string
+  /** null for a standalone note */
+  board_id: string | null
   workspace_id?: string | null
 }
 
@@ -19,7 +20,12 @@ export function canvasPath(boardId: string, cardId: string) {
   return `/boards/${boardId}/canvas/${cardId}`
 }
 
-/** Open a card from anywhere: a canvas goes to its whiteboard, a note opens on its board. */
+/** A standalone note's page. */
+export function notePath(cardId: string) {
+  return `/notes/${cardId}`
+}
+
+/** Open a card from anywhere: a standalone note goes to its page, a canvas to its whiteboard, a note opens on its board. */
 export function useOpenCard() {
   const navigate = useNavigate()
   const setSelectedCard = useUIStore((s) => s.setSelectedCard)
@@ -28,6 +34,10 @@ export function useOpenCard() {
 
   return useCallback(
     (card: CardLocation) => {
+      if (card.board_id === null) {
+        navigate(notePath(card.id))
+        return
+      }
       if (card.kind === "canvas") {
         closeEditor()
         navigate(canvasPath(card.board_id, card.id))

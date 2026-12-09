@@ -56,3 +56,15 @@ def test_seed_has_a_canvas_card_linked_to_another_card():
     assert linked["data"] == {"cardId": str(release_notes.id)}
     # Linked from the canvas and from the note: one link.
     assert list(sketch.links_out.values_list("target_id", flat=True)) == [release_notes.id]
+
+
+def test_seed_adds_standalone_notes_linked_to_board_cards():
+    mine = Card.objects.create(column=None, title="My own note")
+    call_command("seed_demo")
+    plan = Card.objects.get(title="Launch week plan")
+    assert plan.column is None and plan.pinned
+    announcement = Card.objects.get(title="Write launch announcement")
+    assert announcement.id in plan.links_out.values_list("target_id", flat=True)
+
+    call_command("seed_demo", "--clear")
+    assert list(Card.objects.filter(column__isnull=True).values_list("id", flat=True)) == [mine.id]

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { cardPlace } from "@/utils/cardPlace"
 import { FileText, Search } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CanvasTile } from "@/components/common/CanvasTile"
@@ -108,7 +109,7 @@ function Picker({ search, excludeId, onPick }: Pick<Parameters<typeof CardPicker
               )}
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-text">{card.title}</span>
               <span className="shrink-0 truncate text-[12px] text-text-3">
-                {card.board_title} · {card.column_title}
+                {cardPlace(card)}
               </span>
             </button>
           </li>

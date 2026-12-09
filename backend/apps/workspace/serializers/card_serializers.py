@@ -17,7 +17,7 @@ CARD_DETAIL_READ_ONLY = ["checklist_done", "checklist_total"]
 
 
 class CardSerializer(serializers.ModelSerializer):
-    column_id = serializers.UUIDField(source="column.id", read_only=True)
+    column_id = serializers.UUIDField(read_only=True, allow_null=True)
     # Writes go to CardService, which turns pinned into pinned_at; reads use Card.pinned.
     pinned = serializers.BooleanField(required=False)
     tags = TagSerializer(many=True, read_only=True)
@@ -32,8 +32,8 @@ class CardSerializer(serializers.ModelSerializer):
 
 
 class CardDetailSerializer(serializers.ModelSerializer):
-    column_id = serializers.UUIDField(source="column.id", read_only=True)
-    column_title = serializers.CharField(source="column.title", read_only=True)
+    column_id = serializers.UUIDField(read_only=True, allow_null=True)
+    column_title = serializers.CharField(source="column.title", read_only=True, allow_null=True, default=None)
     pinned = serializers.BooleanField(required=False)
     tags = TagSerializer(many=True, read_only=True)
     tag_ids = serializers.PrimaryKeyRelatedField(many=True, queryset=Tag.objects.all(), required=False, write_only=True)
@@ -46,15 +46,31 @@ class CardDetailSerializer(serializers.ModelSerializer):
 
 
 class PinnedCardSerializer(serializers.ModelSerializer):
-    column_title = serializers.CharField(source="column.title", read_only=True)
-    board_id = serializers.UUIDField(source="column.board_id", read_only=True)
-    board_title = serializers.CharField(source="column.board.title", read_only=True)
-    workspace_id = serializers.UUIDField(source="column.board.workspace_id", read_only=True, allow_null=True)
+    column_title = serializers.CharField(source="column.title", read_only=True, allow_null=True, default=None)
+    board_id = serializers.UUIDField(source="column.board_id", read_only=True, allow_null=True, default=None)
+    board_title = serializers.CharField(source="column.board.title", read_only=True, allow_null=True, default=None)
+    workspace_id = serializers.UUIDField(source="column.board.workspace_id", read_only=True, allow_null=True, default=None)
 
     class Meta:
         model = Card
         fields = ["id", "kind", "title", "due_date", "column_title", "board_id", "board_title", "workspace_id", "pinned_at"]
         read_only_fields = fields
+
+
+class NoteSerializer(serializers.ModelSerializer):
+    """A standalone note in the sidebar's Notes list; POST takes an optional title."""
+
+    title = serializers.CharField(max_length=500, required=False, default="Untitled")
+    pinned = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Card
+        fields = [
+            "id", "kind", "title", "content_preview", "pinned", "checklist_done", "checklist_total", "created_at", "updated_at",
+        ]
+        read_only_fields = [
+            "id", "kind", "content_preview", "pinned", "checklist_done", "checklist_total", "created_at", "updated_at",
+        ]
 
 
 class CardMoveSerializer(serializers.Serializer):
@@ -66,10 +82,10 @@ class CardMoveSerializer(serializers.Serializer):
 class CardRefSerializer(serializers.ModelSerializer):
     """Enough about a card to show it as a link and open it from anywhere."""
 
-    column_title = serializers.CharField(source="column.title", read_only=True)
-    board_id = serializers.UUIDField(source="column.board_id", read_only=True)
-    board_title = serializers.CharField(source="column.board.title", read_only=True)
-    workspace_id = serializers.UUIDField(source="column.board.workspace_id", read_only=True, allow_null=True)
+    column_title = serializers.CharField(source="column.title", read_only=True, allow_null=True, default=None)
+    board_id = serializers.UUIDField(source="column.board_id", read_only=True, allow_null=True, default=None)
+    board_title = serializers.CharField(source="column.board.title", read_only=True, allow_null=True, default=None)
+    workspace_id = serializers.UUIDField(source="column.board.workspace_id", read_only=True, allow_null=True, default=None)
 
     class Meta:
         model = Card

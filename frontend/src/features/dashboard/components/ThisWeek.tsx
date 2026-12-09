@@ -2,7 +2,7 @@ import { CheckSquare } from "lucide-react"
 import { DueChip } from "@/features/card/components/DueChip"
 import { cn } from "@/lib/utils"
 import type { HomeCard } from "@/types"
-import type { DayGroup } from "../homeLogic"
+import type { DayGroup } from "../dashboardLogic"
 
 interface ThisWeekProps {
   groups: DayGroup[]

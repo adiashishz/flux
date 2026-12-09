@@ -3,6 +3,7 @@ import { Node, mergeAttributes } from "@tiptap/react"
 import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react"
 import { FileText } from "lucide-react"
 import { NoteLinkContext } from "./noteLinkContext"
+import { cardPlace } from "@/utils/cardPlace"
 
 export const NOTE_LINK = "noteLink"
 
@@ -22,7 +23,7 @@ function NoteLinkChip({ node }: ReactNodeViewProps) {
         disabled={deleted}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => card && onOpen(card)}
-        title={card ? `${card.board_title} · ${card.column_title}` : undefined}
+        title={card ? cardPlace(card) : undefined}
         className={
           deleted
             ? "inline-flex items-baseline gap-1 rounded-[5px] bg-hover px-1.25 text-text-3 line-through"

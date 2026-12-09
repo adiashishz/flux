@@ -24,13 +24,29 @@ import { BoardActions } from "@/features/board/components/BoardActions"
 import { WorkspaceTile } from "@/components/common/WorkspaceTile"
 import { InlineRenameInput } from "@/components/common/InlineRenameInput"
 import { usePinnedCards } from "@/hooks/queries/useCards"
+import { useCreateNote, useNotes } from "@/hooks/queries/useNotes"
 import { FluxMark } from "./FluxMark"
 import { MOD_KEY as MOD } from "@/utils/platform"
-import { boardPath, useOpenCard } from "@/hooks/useOpenCard"
+import { boardPath, notePath, useOpenCard } from "@/hooks/useOpenCard"
 import type { WorkspaceDetail } from "@/types"
 
 /** Pinned boards and cards share this many rows. */
 const PINNED_LIMIT = 8
+/** Notes shown before "Show all". */
+const NOTES_LIMIT = 6
+
+/** Sidebar sections that collapse, and whether each is collapsed. Remembered in localStorage. */
+type Section = "workspaces" | "notes"
+const SECTIONS_KEY = "flux.sidebarCollapsed"
+
+function readCollapsed(): Record<Section, boolean> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? "{}")
+    return { workspaces: stored.workspaces === true, notes: stored.notes === true }
+  } catch {
+    return { workspaces: false, notes: false }
+  }
+}
 
 /** What is being renamed in place: a workspace row or a board row. */
 type Renaming = { kind: "workspace" | "board"; id: string } | null
@@ -63,6 +79,23 @@ export function Sidebar() {
   const selectedCardId = useUIStore((s) => (s.editorPanelOpen ? s.selectedCardId : null))
   const { mutate: updateWorkspace } = useUpdateWorkspace()
   const { mutate: updateBoard } = useUpdateBoard()
+  const { data: notes } = useNotes()
+  const { mutate: createNote, isPending: creatingNote } = useCreateNote()
+  const [allNotes, setAllNotes] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  function toggleSection(section: Section) {
+    const next = { ...collapsed, [section]: !collapsed[section] }
+    setCollapsed(next)
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify(next))
+    } catch { /* storage blocked: the choice lasts for this visit */ }
+  }
+  const noteRows = allNotes ? (notes ?? []) : (notes ?? []).slice(0, NOTES_LIMIT)
+
+  function newNote() {
+    createNote(undefined, { onSuccess: (note) => navigate(notePath(note.id)) })
+  }
 
   const [expanded, setExpanded] = useState<string[]>([])
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -232,39 +265,45 @@ export function Sidebar() {
                   </Link>
                 )
               })}
-              {pinnedCardRows.map((card) => (
+              {pinnedCardRows.map((card) => {
+                const current = selectedCardId === card.id || pathname === notePath(card.id)
+                return (
                 <button
                   key={card.id}
                   onClick={() => openCard(card)}
-                  title={`${card.title} · ${card.board_title}`}
-                  aria-current={selectedCardId === card.id ? "true" : undefined}
+                  title={`${card.title} · ${card.board_title ?? "Note"}`}
+                  aria-current={current ? "true" : undefined}
                   className={cn(
                     "flex h-7.5 w-full items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] transition-colors",
-                    selectedCardId === card.id ? "bg-active font-medium text-text" : "text-text hover:bg-hover"
+                    current ? "bg-active font-medium text-text" : "text-text hover:bg-hover"
                   )}
                 >
                   <FileText size={15} aria-hidden="true" className="shrink-0 text-text-3" />
                   <span className="truncate">{card.title}</span>
                 </button>
-              ))}
+                )
+              })}
             </>
           )}
 
-          {/* Workspaces */}
-          <div className="flex items-center justify-between px-2 pt-4.5 pb-1.5">
-            <Link
-              to="/workspaces"
-              className="text-[11.5px] font-semibold tracking-[0.02em] text-text-3 hover:text-text-2"
-            >
-              Workspaces
-            </Link>
-            <IconButton label="New workspace" small onClick={() => setCreateDialogOpen(true)}>
-              <Plus size={14} />
-            </IconButton>
-          </div>
-
           <div className="-mx-1 flex-1 overflow-y-auto px-1">
-            <div className="flex flex-col gap-px">
+            {/* Workspaces */}
+            <div className="flex items-center justify-between px-2 pt-4.5 pb-1.5">
+              <span className="flex items-center gap-0.5">
+                <Link
+                  to="/workspaces"
+                  className="text-[11.5px] font-semibold tracking-[0.02em] text-text-3 hover:text-text-2"
+                >
+                  Workspaces
+                </Link>
+                <SectionChevron label="Workspaces" open={!collapsed.workspaces} onToggle={() => toggleSection("workspaces")} />
+              </span>
+              <IconButton label="New workspace" small onClick={() => setCreateDialogOpen(true)}>
+                <Plus size={14} />
+              </IconButton>
+            </div>
+
+            <div id="sidebar-workspaces" className={cn("flex flex-col gap-px", collapsed.workspaces && "hidden")}>
               {(workspaces ?? []).map((ws) => {
                 const isOpen = expanded.includes(ws.id)
                 const isCurrent = pathname === `/workspaces/${ws.id}`
@@ -368,6 +407,60 @@ export function Sidebar() {
                   className="h-7.5 rounded-md px-2 text-left text-[13px] text-text-3 hover:bg-hover hover:text-text"
                 >
                   Create a workspace
+                </button>
+              )}
+            </div>
+
+            {/* Notes: standalone pages on no board */}
+            <div className="flex items-center justify-between px-2 pt-4.5 pb-1.5">
+              <span className="flex items-center gap-0.5">
+                <button
+                  onClick={() => toggleSection("notes")}
+                  className="text-[11.5px] font-semibold tracking-[0.02em] text-text-3 hover:text-text-2"
+                >
+                  Notes
+                </button>
+                <SectionChevron label="Notes" open={!collapsed.notes} onToggle={() => toggleSection("notes")} />
+              </span>
+              <IconButton label="New note" small disabled={creatingNote} onClick={newNote}>
+                <Plus size={14} />
+              </IconButton>
+            </div>
+            <div id="sidebar-notes" className={cn("flex flex-col gap-px", collapsed.notes && "hidden")}>
+              {noteRows.map((note) => {
+                const to = notePath(note.id)
+                const active = pathname === to
+                return (
+                  <Link
+                    key={note.id}
+                    to={to}
+                    title={note.title}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-7.5 w-full items-center gap-2.5 rounded-md px-2 text-[13.5px] transition-colors",
+                      active ? "bg-active font-medium text-text" : "text-text-2 hover:bg-hover hover:text-text"
+                    )}
+                  >
+                    <FileText size={15} aria-hidden="true" className="shrink-0" />
+                    <span className="truncate">{note.title || "Untitled"}</span>
+                  </Link>
+                )
+              })}
+              {notes?.length === 0 && (
+                <button
+                  onClick={newNote}
+                  disabled={creatingNote}
+                  className="h-7.5 rounded-md px-2 text-left text-[13px] text-text-3 hover:bg-hover hover:text-text"
+                >
+                  New note
+                </button>
+              )}
+              {(notes?.length ?? 0) > NOTES_LIMIT && (
+                <button
+                  onClick={() => setAllNotes((v) => !v)}
+                  className="h-7 rounded-md px-2 text-left text-[12.5px] text-text-3 hover:bg-hover hover:text-text"
+                >
+                  {allNotes ? "Show fewer" : `Show all ${notes!.length}`}
                 </button>
               )}
             </div>
@@ -524,23 +617,42 @@ function IconButton({
   onClick,
   children,
   small,
+  disabled,
 }: {
   label: string
   onClick: () => void
   children: React.ReactNode
   small?: boolean
+  disabled?: boolean
 }) {
   return (
     <button
       aria-label={label}
       title={label}
       onClick={onClick}
+      disabled={disabled}
       className={cn(
-        "grid shrink-0 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text",
+        "grid shrink-0 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text disabled:opacity-50",
         small ? "size-5.5" : "size-7"
       )}
     >
       {children}
+    </button>
+  )
+}
+
+/** Collapses or expands a sidebar section. */
+function SectionChevron({ label, open, onToggle }: { label: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={`sidebar-${label.toLowerCase()}`}
+      aria-label={open ? `Collapse ${label}` : `Expand ${label}`}
+      title={open ? `Collapse ${label}` : `Expand ${label}`}
+      className="grid size-4.5 place-items-center rounded text-text-3 transition-colors hover:bg-hover hover:text-text"
+    >
+      {open ? <ChevronDown size={12} strokeWidth={2.4} /> : <ChevronRight size={12} strokeWidth={2.4} />}
     </button>
   )
 }
