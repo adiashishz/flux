@@ -220,7 +220,13 @@ export function EditorPanel() {
     })
   })
 
-  function handleContentChange(json: string, text: string) {
+  /**
+   * The editor for `cardId` changed. Only the live card's editor counts: when a note that's already loaded
+   * opens, its editor mounts and reports its text before this panel's effects have switched cards (a
+   * child's effects run first), and that text must not become the previous note's pending save.
+   */
+  function handleContentChange(cardId: string, json: string, text: string) {
+    if (cardId !== liveCardId.current) return
     liveContent.current = json
     setContent(json)
     setPlainText(text)
@@ -485,7 +491,7 @@ export function EditorPanel() {
                   key={stuck ? `${card.id}:${card.updated_at}:stuck` : `${card.id}:${revision}`}
                   editable={!stuck}
                   value={card.content_markdown}
-                  onChange={handleContentChange}
+                  onChange={(json, text) => handleContentChange(card.id, json, text)}
                   onLoad={handleContentLoad}
                   linkProvider={linkProvider}
                   dictation={dictation}
