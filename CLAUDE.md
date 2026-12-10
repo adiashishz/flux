@@ -82,7 +82,8 @@ API docs: http://localhost:7000/api/docs/
 ```bash
 make desktop             # frontend (--mode desktop) → PyInstaller backend → RPM in desktop/dist/
 make desktop-install     # sudo dnf install the RPM
-make desktop-dev         # Electron against `uv run python desktop_main.py` (no PyInstaller)
+make desktop-dev         # Electron against `uv run python desktop_main.py` (no PyInstaller), data in ~/.local/share/flux-dev
+make desktop-seed        # demo data into ~/.local/share/flux-dev (the installed app's ~/.local/share/flux has the real notes)
 make desktop-import      # copy the Docker Postgres boards into ~/.local/share/flux
 make test-sqlite         # backend tests on SQLite, the desktop database
 ```

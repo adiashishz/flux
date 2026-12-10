@@ -43,6 +43,10 @@ The page itself never sees the token. Links to other sites open in your browser.
 | MCP connector key; its switch, last use and recent writes | `~/.local/share/flux/mcp_key`, `connector.json` |
 | Start at login (when on) | `~/.config/autostart/flux.desktop` |
 | AI API key | in `settings.json`, encrypted with Electron `safeStorage` (GNOME Keyring / KWallet through libsecret) |
+
+`make desktop-dev` keeps its data in `~/.local/share/flux-dev` instead, so development never touches the
+installed app's notes (`FLUX_DATA_DIR` overrides both). The two share `~/.config/Flux` (settings, AI key, stuck
+notes) and the port, so run one at a time.
 | The app | `/opt/Flux/`, started by `/usr/bin/flux` |
 
 `~/.local/share` follows `XDG_DATA_HOME` if it's set.
@@ -113,7 +117,8 @@ The bundled app can run it too: `/opt/Flux/resources/backend/flux-backend manage
 
 ## Developing
 ```bash
-make desktop-dev    # builds the frontend, then runs Electron against `uv run python desktop_main.py`
+make desktop-dev    # builds the frontend, then runs Electron against `uv run python desktop_main.py`, on ~/.local/share/flux-dev
+make desktop-seed   # the demo data in ~/.local/share/flux-dev (ARGS=--clear removes it); its models/ links to the installed app's
 make test-sqlite    # the backend suite on SQLite; keep it green alongside `make test`
 ```
 
