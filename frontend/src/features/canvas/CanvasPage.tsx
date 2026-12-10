@@ -56,25 +56,27 @@ export function CanvasPage() {
   const [picking, setPicking] = useState<"place" | "link" | null>(null)
 
   // ── Autosave ──────────────────────────────────────────────────────────────
-  const pending = useRef<CanvasDoc | null>(null)
+  // The canvas waiting to be saved, with its card: leaving for another canvas saves it after this page has
+  // already re-rendered for the next card, so the id can't come from the current props.
+  const pending = useRef<{ cardId: string; doc: CanvasDoc } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stopped = useRef(false)
   const [unsaved, setUnsaved] = useState(false)
 
   const save = useCallback(() => {
     clearTimeout(timer.current)
-    const doc = pending.current
+    const next = pending.current
     pending.current = null
     setUnsaved(false)
-    if (!doc || stopped.current) return
-    updateCard({ id: cardId, data: { canvas: doc } })
-  }, [cardId, updateCard])
+    if (!next || stopped.current) return
+    updateCard({ id: next.cardId, data: { canvas: next.doc } })
+  }, [updateCard])
 
   const saveRef = useRef(save)
   saveRef.current = save
 
-  const handleChange = useCallback((doc: CanvasDoc) => {
-    pending.current = doc
+  const handleChange = useCallback((changedCardId: string, doc: CanvasDoc) => {
+    pending.current = { cardId: changedCardId, doc }
     setUnsaved(true)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => saveRef.current(), SAVE_DELAY_MS)
@@ -230,7 +232,7 @@ export function CanvasPage() {
             key={card.id}
             ref={whiteboard}
             initial={card.canvas}
-            onChange={handleChange}
+            onChange={(doc) => handleChange(card.id, doc)}
             linkedCards={linkedCards}
             onLinkedIdsChange={setLinkedIds}
             onOpenCard={handleOpenCard}
