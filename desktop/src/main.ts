@@ -31,10 +31,15 @@ if (relaunching) {
   app.exit(0)
 }
 
-/** ~/.local/share/flux on Linux: the database, embedding model, backups and logs. */
+/**
+ * ~/.local/share/flux on Linux: the database, embedding model, backups and logs. `make desktop-dev` (not
+ * packaged) uses ~/.local/share/flux-dev instead, so development and its demo data never touch the installed
+ * app's notes. FLUX_DATA_DIR overrides both.
+ */
 function dataDirectory() {
+  if (process.env.FLUX_DATA_DIR) return process.env.FLUX_DATA_DIR
   const base = process.env.XDG_DATA_HOME || path.join(app.getPath("home"), ".local", "share")
-  return path.join(base, "flux")
+  return path.join(base, app.isPackaged ? "flux" : "flux-dev")
 }
 
 const dataDir = dataDirectory()
