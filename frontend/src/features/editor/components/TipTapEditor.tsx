@@ -10,6 +10,8 @@ import { SlashCommands } from "../extensions/SlashCommands"
 import { DictationPreview, charBeforeCursor, setDictationPreview } from "../extensions/DictationPreview"
 import { spacedDictation, useDictation, type DictationSource } from "../useDictation"
 import { DictationControl } from "./DictationControl"
+import { createDictationKey, isDictationKey } from "../dictationKey"
+import { isMac } from "@/utils/platform"
 
 const ListShortcuts = Extension.create({
   name: "listShortcuts",
@@ -53,23 +55,56 @@ const ListShortcuts = Extension.create({
     }
   },
 })
-/** Ctrl+Shift+M starts or stops dictation; the ref holds the toggle, or null where there's no dictation. */
-const DictationShortcut = Extension.create<{ toggle: { current: (() => void) | null } }>({
-  name: "dictationShortcut",
-  addOptions() {
-    return { toggle: { current: null } }
-  },
-  addKeyboardShortcuts() {
-    return {
-      "Mod-Shift-m": () => {
-        const toggle = this.options.toggle.current
-        if (!toggle) return false
-        toggle()
-        return true
-      },
+/** Where the dictation key counts from a text field: the note panel (EditorPanel), else the whole window. */
+export const DICTATION_SCOPE = "data-dictation-scope"
+const OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
+
+/**
+ * Ctrl+Shift+D, tapped or held (dictationKey.ts), whenever this note is on screen: not only with the cursor
+ * in it. The words go where the cursor last was in the note. Not from a field outside the note (Ask AI, a
+ * rename) or a dialog or menu over it.
+ */
+function useDictationKey(dictate: ReturnType<typeof useDictation>, editor: Editor | null) {
+  const latest = useRef(dictate)
+  useEffect(() => {
+    latest.current = dictate
+  })
+
+  const available = dictate.available
+  useEffect(() => {
+    if (!available || !editor) return
+    const key = createDictationKey({
+      state: () => latest.current.getState(),
+      start: () => void latest.current.start(),
+      stop: () => latest.current.stop(),
+    })
+    function belongs(target: EventTarget | null) {
+      if (!(target instanceof Element) || !editor || editor.isDestroyed) return true
+      const scope = editor.view.dom.closest(`[${DICTATION_SCOPE}]`) ?? document.body
+      const typing = target.closest("input, textarea, [contenteditable='true']")
+      if ((typing || target.closest(OVERLAYS)) && !scope.contains(target)) return false
+      return true
     }
-  },
-})
+    function onKeyDown(event: KeyboardEvent) {
+      if (!isDictationKey(event, isMac) || event.isComposing || !belongs(event.target)) return
+      event.preventDefault()
+      key.down(event.repeat)
+    }
+    function onKeyUp(event: KeyboardEvent) {
+      if (event.code === "KeyD") key.up()
+    }
+    const onBlur = () => key.up()
+    // Capture: before the canvas's single-key shortcuts, which skip a key already handled.
+    window.addEventListener("keydown", onKeyDown, true)
+    window.addEventListener("keyup", onKeyUp, true)
+    window.addEventListener("blur", onBlur)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true)
+      window.removeEventListener("keyup", onKeyUp, true)
+      window.removeEventListener("blur", onBlur)
+    }
+  }, [available, editor])
+}
 
 import { Bold, Italic, Underline as UnderlineIcon, Strikethrough, List, ListOrdered, CheckSquare } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -86,7 +121,7 @@ interface TipTapEditorProps {
   editable?: boolean
   /** Smaller toolbar and minimum height, for a sticky note's window. */
   compact?: boolean
-  /** Speech to text (desktop app): adds the mic, Ctrl+Shift+M and /dictate. */
+  /** Speech to text (desktop app): adds the mic, Ctrl+Shift+D (tap or hold) and /dictate. */
   dictation?: DictationSource
 }
 
@@ -101,7 +136,7 @@ const TOOLBAR = [
 ]
 
 export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable = true, compact = false, dictation }: TipTapEditorProps) {
-  // The extensions are made once per editor, so they read the toggle through a ref.
+  // The extensions are made once per editor, so /dictate reads the toggle through a ref.
   const dictateRef = useRef<(() => void) | null>(null)
   const editorRef = useRef<Editor | null>(null)
   const dictate = useDictation(
@@ -129,7 +164,6 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
       NoteLink,
       LinkSuggestion.configure({ provider: linkProvider ?? { current: null } }),
       SlashCommands.configure({ provider: linkProvider ?? { current: null }, dictate: dictateRef }),
-      DictationShortcut.configure({ toggle: dictateRef }),
       DictationPreview,
     ],
     content: '',
@@ -150,6 +184,7 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
   useEffect(() => {
     editorRef.current = editor
   }, [editor])
+  useDictationKey(dictate, editable ? editor : null)
 
   if (!editor) return null
   if (!editable) return <EditorContent editor={editor} />

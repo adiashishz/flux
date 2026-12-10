@@ -17,11 +17,12 @@ export interface LinkProvider {
   openDueDate?: () => void
 }
 
-export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvider | null } }>({
+export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvider | null } | null }>({
   name: "linkSuggestion",
 
+  // null, not { current: null }: TipTap deep-merges options into the defaults, which would copy the ref.
   addOptions() {
-    return { provider: { current: null } }
+    return { provider: null }
   },
 
   addProseMirrorPlugins() {
@@ -34,7 +35,7 @@ export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvid
         allowSpaces: true,
         allowedPrefixes: null,
         items: async ({ query }) => {
-          const p = provider.current
+          const p = provider?.current
           if (!p) return []
           const results = query.trim() ? await p.search(query.trim()).catch(() => []) : []
           return buildLinkItems(results, query, p.currentCardId, p.columnTitle)
@@ -48,7 +49,7 @@ export const LinkSuggestion = Extension.create<{ provider: { current: LinkProvid
               .run()
           editor.chain().focus().deleteRange(range).run()
           if (item.kind === "card") insert(item.cardId, item.title)
-          else provider.current?.createCard(item.title).then((card) => insert(card.id, card.title)).catch(() => {})
+          else provider?.current?.createCard(item.title).then((card) => insert(card.id, card.title)).catch(() => {})
         },
         render: suggestionPopup<LinkItem>({
           title: "Link to note",

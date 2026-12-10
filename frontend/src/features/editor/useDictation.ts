@@ -77,6 +77,8 @@ export function useDictation(
   const startedAt = useRef(0)
   const timer = useRef<number | null>(null)
   const cancelled = useRef(false)
+  // Stop asked for while starting (a held dictation key let go before the microphone was ready).
+  const stopRequested = useRef(false)
   const disposed = useRef(false)
 
   const set = useCallback((next: DictationState) => {
@@ -128,6 +130,10 @@ export function useDictation(
   )
 
   const stop = useCallback(() => {
+    if (stateRef.current === "starting") {
+      stopRequested.current = true
+      return
+    }
     if (stateRef.current !== "recording") return
     if (liveSession.current) {
       set("transcribing")
@@ -184,14 +190,16 @@ export function useDictation(
       liveSession.current = session
       set("recording")
       startTimer()
+      if (stopRequested.current) stop()
     },
-    [release, set, showError, startTimer],
+    [release, set, showError, startTimer, stop],
   )
 
   const start = useCallback(async () => {
     const current = sourceRef.current
     if (!current || stateRef.current !== "idle") return
     cancelled.current = false
+    stopRequested.current = false
     set("starting")
 
     const [warm, media] = await Promise.allSettled([
@@ -240,9 +248,10 @@ export function useDictation(
     rec.start()
     set("recording")
     startTimer()
-  }, [finish, release, set, showError, startLive, startTimer])
+    if (stopRequested.current) stop()
+  }, [finish, release, set, showError, startLive, startTimer, stop])
 
-  /** The mic button, Ctrl+Shift+M and /dictate: start, or stop and transcribe. */
+  /** The mic button and /dictate: start, or stop and transcribe. (The dictation key: dictationKey.ts.) */
   const toggle = useCallback(() => {
     if (stateRef.current === "idle") void start()
     else if (stateRef.current === "recording") stop()
@@ -259,7 +268,10 @@ export function useDictation(
     }
   }, [release])
 
-  return { state, seconds, live, toggle, stop, cancel, available: !!source }
+  /** The state now, without waiting for a render (for key handlers). */
+  const getState = useCallback(() => stateRef.current, [])
+
+  return { state, seconds, live, toggle, start, stop, cancel, getState, available: !!source }
 }
 
 export function formatSeconds(total: number) {

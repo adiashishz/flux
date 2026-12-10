@@ -54,17 +54,19 @@ function run(editor: Editor, range: Range, action: SlashAction, provider: LinkPr
 }
 
 interface SlashOptions {
-  provider: { current: LinkProvider | null }
-  /** Starts dictation; null where there's none (the web app). */
-  dictate: { current: (() => void) | null }
+  provider: { current: LinkProvider | null } | null
+  /** Starts dictation; its current is null where there's none (the web app). */
+  dictate: { current: (() => void) | null } | null
 }
 
 /** Type / to insert a block. Reads the same provider ref as [[ links (for opening the due date picker). */
 export const SlashCommands = Extension.create<SlashOptions>({
   name: "slashCommands",
 
+  // null, not { current: null }: TipTap deep-merges options into these defaults, which would copy the refs
+  // passed to configure() (a React ref is a plain object) and never see them change.
   addOptions() {
-    return { provider: { current: null }, dictate: { current: null } }
+    return { provider: null, dictate: null }
   },
 
   addProseMirrorPlugins() {
@@ -78,11 +80,11 @@ export const SlashCommands = Extension.create<SlashOptions>({
         allow: ({ editor }) => !editor.isActive("codeBlock"),
         items: ({ query }) =>
           filterSlashItems(query)
-            .filter((item) => item.action !== "due" || !!provider.current?.openDueDate)
-            .filter((item) => item.action !== "dictate" || !!dictate.current)
+            .filter((item) => item.action !== "due" || !!provider?.current?.openDueDate)
+            .filter((item) => item.action !== "dictate" || !!dictate?.current)
             .map((item) => ({ ...item, icon: ICONS[item.action] })),
         command: ({ editor, range, props: item }) => {
-          run(editor, range, item.action, provider.current, dictate.current)
+          run(editor, range, item.action, provider?.current ?? null, dictate?.current ?? null)
         },
         render: suggestionPopup<SlashItem>({ title: "Insert block", empty: () => "No matching blocks", detailInline: true }),
       }),
