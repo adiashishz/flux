@@ -45,7 +45,7 @@ export function VoiceTab({ voice, failed, onChoose, onDownload, onRemove, removi
       <p className="flex flex-wrap items-center gap-1.5 text-[13.5px] leading-[1.6] text-text-2">
         In a note, press the mic in the toolbar, <Kbd>{MOD_KEY.trim()}</Kbd>
         <Kbd>⇧</Kbd>
-        <Kbd>M</Kbd> or type <code className="font-mono text-[12.5px]">/dictate</code>. With Live, words appear at the
+        <Kbd>D</Kbd> (tap, or hold while you talk) or type <code className="font-mono text-[12.5px]">/dictate</code>. With Live, words appear at the
         cursor as you speak; with Accurate or Fast, talk, then stop, and the text goes in. Punctuation is added for you.
       </p>
 

@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { isMac } from "@/utils/platform"
 import { formatSeconds, type DictationState } from "../useDictation"
 
-export const DICTATE_LABEL = `Dictate (${isMac ? "⌘⇧M" : "Ctrl+Shift+M"})`
+export const DICTATE_LABEL = `Dictate (${isMac ? "⌘⇧D" : "Ctrl+Shift+D"}, or hold to talk)`
 
 interface DictationControlProps {
   state: DictationState

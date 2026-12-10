@@ -80,7 +80,7 @@ Search embeddings run locally with fastembed whether or not AI is on. The model 
 
 ## Dictation
 
-The mic in a note's toolbar (`Ctrl+Shift+M`, `/dictate`) turns speech into text on this computer with faster-whisper. The microphone is the only permission the window gets beyond what it had, audio only. See [voice.md](voice.md).
+The mic in a note's toolbar (`Ctrl+Shift+D`: tap, or hold to talk; `/dictate`) turns speech into text on this computer with faster-whisper. The microphone is the only permission the window gets beyond what it had, audio only. See [voice.md](voice.md).
 
 ## Building and installing (Fedora)
 

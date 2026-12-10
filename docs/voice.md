@@ -13,8 +13,13 @@ Nothing is sent anywhere. English only. The web and Docker setups don't have it.
 
 ## Using it
 
-- In a note (the panel, a note's page or a sticky): the **mic** at the right of the toolbar, `Ctrl+Shift+M`, or
-  `/dictate`. Talk, then press it again (or ■) to stop; × cancels. The text goes in at the cursor, with
+- In a note (the panel, a note's page or a sticky): the **mic** at the right of the toolbar, `Ctrl+Shift+D`, or
+  `/dictate`. Talk, then press it again (or ■) to stop; × cancels.
+- `Ctrl+Shift+D` works two ways: **tap** to start and tap again to stop, or **hold** it while you talk and let
+  go to stop (a press of 0.3 s or more is a hold). It works whenever the note is on screen, not only with the
+  cursor in it (from the title too); the words go where the cursor last was in the note. It's ignored while
+  you type in a field outside the note (Ask AI, a rename) or a dialog is open. A hold let go while dictation
+  is still starting stops it as soon as it's ready. The text goes in at the cursor, with
   punctuation added by the model (saying "comma" types the word).
 - With Live, the words not settled yet show dimmed at the cursor; after 0.8 s without new words they become
   note text. × with Live keeps what has settled and drops the dimmed words.
@@ -83,7 +88,8 @@ a BPE vocabulary file this export doesn't ship.
 | Live: capture, socket, events | `features/editor/liveDictation.ts` (started by `useDictation` when warm says `live`) |
 | Live: the dimmed words | `features/editor/extensions/DictationPreview.ts` |
 | Mic, timer, Stop, Cancel | `features/editor/components/DictationControl.tsx` in `TipTapEditor` |
-| `/dictate`, `Ctrl+Shift+M` | `extensions/SlashCommands.tsx`, `DictationShortcut` in `TipTapEditor.tsx` |
+| `/dictate` | `extensions/SlashCommands.tsx` |
+| `Ctrl+Shift+D` (tap or hold) | `features/editor/dictationKey.ts`, `useDictationKey` in `TipTapEditor.tsx` (a window listener, scoped to the note panel by `data-dictation-scope`) |
 | The callbacks (EditorPanel and StickyPage pass them in) | `hooks/queries/useVoice.ts` → `services/voiceApi.ts` |
 | Settings → Voice | `features/settings/components/VoiceTab.tsx` |
 | Endpoints | `backend/apps/ai/api/v1/voice.py` |

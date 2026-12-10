@@ -38,7 +38,7 @@ import { useCurrentBoardId } from "@/hooks/useCurrentBoardId"
 import { useDebounce } from "@/hooks/useDebounce"
 import formatDate from "@/utils/formatDate"
 import { MOD_KEY } from "@/utils/platform"
-import { TipTapEditor } from "./components/TipTapEditor"
+import { DICTATION_SCOPE, TipTapEditor } from "./components/TipTapEditor"
 import { IconButton, Kbd, PinButton, SaveIndicator, StatusMenu, type SaveState } from "./components/CardHeaderParts"
 import { DueDatePicker } from "./components/DueDatePicker"
 import { TagPicker } from "@/features/tags/TagPicker"
@@ -391,6 +391,7 @@ export function EditorPanel() {
   return (
     <aside
       ref={panelRef}
+      {...{ [DICTATION_SCOPE]: "" }}
       aria-label={page ? "Note" : "Card note"}
       aria-hidden={!open}
       inert={!open}
