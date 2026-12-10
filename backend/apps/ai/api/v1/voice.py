@@ -3,8 +3,10 @@
 GET/PATCH  /ai/voice/                 Settings → Voice: the models and their state, the chosen one, extra words
 POST       /ai/voice/models/<name>/   download a model (in the background; GET /ai/voice/ shows the progress)
 DELETE     /ai/voice/models/<name>/   remove it
-POST       /ai/voice/warm/            recording started: load the model meanwhile ({"ready"}: is it downloaded)
+POST       /ai/voice/warm/            recording started: load the model meanwhile ({"ready"}: is it downloaded;
+                                      {"live"}: the live model, so the app dictates over the WebSocket)
 POST       /ai/voice/transcribe/      the recording as the raw body (webm/opus from MediaRecorder) → {"text"}
+WebSocket  /ai/voice/live/            live dictation (apps/ai/voice_socket.py, outside Django)
 """
 import json
 import logging
@@ -92,7 +94,9 @@ class VoiceWarmView(APIView):
         _require_voice()
         name = voice.read_settings()["model"]
         ready = voice.local_model_path(name) is not None
-        return Response({"ready": ready, "model": name, "warming": ready and voice.warm(name)})
+        return Response(
+            {"ready": ready, "model": name, "live": voice.is_live(name), "warming": ready and voice.warm(name)}
+        )
 
 
 def _transcription(samples, terms):
@@ -120,6 +124,8 @@ class TranscribeView(APIView):
     def post(self, request):
         _require_voice()
         name = voice.read_settings()["model"]
+        if voice.is_live(name):
+            return _error("The live model doesn't take recordings. Choose Accurate or Fast in Settings → Voice.")
         if not voice.local_model_path(name):
             label = voice.MODELS[name]["label"].lower()
             return Response(

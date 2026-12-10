@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import axios from "axios"
 import { toast } from "@/store/toast"
 import type { VoiceWarmResult } from "@/types"
+import { startLiveDictation, type LiveDictation } from "./liveDictation"
 
 /** What a note editor needs to dictate (the desktop app's data owners pass it; see useDictationSource). */
 export interface DictationSource {
   /** Recording started: the backend loads the model meanwhile, and says whether it's downloaded. */
   warm: () => Promise<VoiceWarmResult>
   transcribe: (audio: Blob) => Promise<string>
+  /** The live model's socket (see liveDictation.ts), used when warm says the chosen model is live. */
+  openLive?: () => WebSocket
   /** Opens Settings → Voice; left out where there's no settings page (a sticky's window). */
   openSettings?: () => void
 }
@@ -42,23 +45,34 @@ function transcriptionError(error: unknown): { message: string; missingModel: bo
 }
 
 /**
- * Record from the microphone, then turn it into text with the source (Whisper on this computer).
- * One recording at a time; `onText` gets the result. Unmounting (the note closed or switched) stops the
- * microphone and drops anything still on its way.
+ * Speech to text from the microphone, with the model chosen in Settings → Voice:
+ * - Whisper (Accurate, Fast): record, then transcribe on stop; `onText` gets the whole text.
+ * - Live: words come while the user speaks. `onPreview` gets the words not settled yet (shown dimmed, ""
+ *   clears them) and `onText` each settled part, which after the first starts with its space or punctuation.
+ * One dictation at a time. Unmounting (the note closed or switched) stops the microphone and drops anything
+ * still on its way.
  */
-export function useDictation(source: DictationSource | undefined, onText: (text: string) => void) {
+export function useDictation(
+  source: DictationSource | undefined,
+  onText: (text: string) => void,
+  onPreview?: (text: string) => void,
+) {
   const [state, setState] = useState<DictationState>("idle")
   const [seconds, setSeconds] = useState(0)
+  const [live, setLive] = useState(false)
 
   const sourceRef = useRef(source)
   const onTextRef = useRef(onText)
+  const onPreviewRef = useRef(onPreview)
   useEffect(() => {
     sourceRef.current = source
     onTextRef.current = onText
+    onPreviewRef.current = onPreview
   })
 
   const stateRef = useRef<DictationState>("idle")
   const recorder = useRef<MediaRecorder | null>(null)
+  const liveSession = useRef<LiveDictation | null>(null)
   const stream = useRef<MediaStream | null>(null)
   const startedAt = useRef(0)
   const timer = useRef<number | null>(null)
@@ -114,13 +128,65 @@ export function useDictation(source: DictationSource | undefined, onText: (text:
   )
 
   const stop = useCallback(() => {
-    if (stateRef.current === "recording") recorder.current?.stop()
-  }, [])
+    if (stateRef.current !== "recording") return
+    if (liveSession.current) {
+      set("transcribing")
+      liveSession.current.stop()
+    } else {
+      recorder.current?.stop()
+    }
+  }, [set])
 
   const cancel = useCallback(() => {
     cancelled.current = true
+    liveSession.current?.cancel()
     if (stateRef.current === "recording") recorder.current?.stop()
   }, [])
+
+  const startTimer = useCallback(() => {
+    startedAt.current = performance.now()
+    setSeconds(0)
+    timer.current = window.setInterval(() => {
+      const elapsed = Math.floor((performance.now() - startedAt.current) / 1000)
+      setSeconds(elapsed)
+      if (elapsed >= MAX_RECORDING_SECONDS) stop()
+    }, 250)
+  }, [stop])
+
+  /** The live model: words come back while the user speaks. */
+  const startLive = useCallback(
+    async (openLive: () => WebSocket, mic: MediaStream) => {
+      stream.current = mic
+      setLive(true)
+      const preview = (text: string) => {
+        if (!disposed.current) onPreviewRef.current?.(text)
+      }
+      const session = await startLiveDictation(openLive(), mic, {
+        onPartial: preview,
+        onFinal: (text) => {
+          preview("")
+          if (!disposed.current && text.trim()) onTextRef.current(text)
+        },
+        onEnd: (error) => {
+          liveSession.current = null
+          preview("")
+          release()
+          if (error) showError(error)
+          set("idle")
+        },
+      })
+      // It ended while starting (the audio couldn't start, say): onEnd has run.
+      if (stateRef.current === "idle") return
+      if (cancelled.current || disposed.current) {
+        session.cancel()
+        return
+      }
+      liveSession.current = session
+      set("recording")
+      startTimer()
+    },
+    [release, set, showError, startTimer],
+  )
 
   const start = useCallback(async () => {
     const current = sourceRef.current
@@ -151,7 +217,12 @@ export function useDictation(source: DictationSource | undefined, onText: (text:
       set("idle")
       return
     }
+    if (warm.status === "fulfilled" && warm.value.live && current.openLive) {
+      await startLive(current.openLive, mic)
+      return
+    }
 
+    setLive(false)
     stream.current = mic
     const mimeType = MIME_TYPES.find((type) => MediaRecorder.isTypeSupported(type))
     const rec = new MediaRecorder(mic, { mimeType, audioBitsPerSecond: 32_000 })
@@ -166,16 +237,10 @@ export function useDictation(source: DictationSource | undefined, onText: (text:
       void finish(new Blob(chunks, { type: rec.mimeType || mimeType || "audio/webm" }), duration)
     }
     recorder.current = rec
-    startedAt.current = performance.now()
-    setSeconds(0)
     rec.start()
     set("recording")
-    timer.current = window.setInterval(() => {
-      const elapsed = Math.floor((performance.now() - startedAt.current) / 1000)
-      setSeconds(elapsed)
-      if (elapsed >= MAX_RECORDING_SECONDS) stop()
-    }, 250)
-  }, [finish, release, set, showError, stop])
+    startTimer()
+  }, [finish, release, set, showError, startLive, startTimer])
 
   /** The mic button, Ctrl+Shift+M and /dictate: start, or stop and transcribe. */
   const toggle = useCallback(() => {
@@ -188,19 +253,27 @@ export function useDictation(source: DictationSource | undefined, onText: (text:
     return () => {
       disposed.current = true
       cancelled.current = true
+      liveSession.current?.cancel()
       if (recorder.current?.state === "recording") recorder.current.stop()
       release()
     }
   }, [release])
 
-  return { state, seconds, toggle, stop, cancel, available: !!source }
+  return { state, seconds, live, toggle, stop, cancel, available: !!source }
 }
 
 export function formatSeconds(total: number) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
 }
 
-/** Dictated text after `before` (the character left of the cursor): a space between it and the previous word. */
+/**
+ * Dictated text after `before` (the character left of the cursor): a space between it and the previous
+ * word. Live dictation's later parts bring their own space or punctuation (" board", ". Then"): kept, but no
+ * second space.
+ */
 export function spacedDictation(before: string, text: string) {
-  return before && !/\s/.test(before) ? ` ${text}` : text
+  const touching = before !== "" && !/\s/.test(before)
+  if (/^\s/.test(text)) return touching ? text : text.trimStart()
+  if (/^[.,;:!?)]/.test(text)) return text
+  return touching ? ` ${text}` : text
 }

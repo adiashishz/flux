@@ -158,7 +158,7 @@ def test_prepare_leaves_a_loud_recording_alone():
 def test_a_snapshot_without_model_bin_is_not_a_model(monkeypatch, tmp_path):
     folder = tmp_path / "snapshot"
     folder.mkdir()
-    monkeypatch.setattr("faster_whisper.utils.download_model", lambda *a, **k: str(folder))
+    monkeypatch.setattr("huggingface_hub.snapshot_download", lambda *a, **k: str(folder))
     (folder / "config.json").write_text("{}")
     (folder / "tokenizer.json").write_text("{}")
     assert voice.local_model_path("base.en") is None
@@ -170,10 +170,10 @@ def test_a_model_that_isnt_downloaded(monkeypatch):
     def missing(*args, **kwargs):
         raise FileNotFoundError
 
-    monkeypatch.setattr("faster_whisper.utils.download_model", missing)
+    monkeypatch.setattr("huggingface_hub.snapshot_download", missing)
     status = voice.model_status("small.en")
     assert status == {
-        "id": "small.en", "label": "Accurate", "size_mb": 462,
+        "id": "small.en", "label": "Accurate", "live": False, "size_mb": 462,
         "ready": False, "downloading": False, "progress": 0.0, "error": None,
     }
 
@@ -329,7 +329,10 @@ def test_get_voice(monkeypatch):
     Tag.objects.create(name="Backend")
     body = api().get("/api/v1/ai/voice/").json()
     assert body["model"] == "small.en"
-    assert [(model["id"], model["ready"]) for model in body["models"]] == [("small.en", False), ("base.en", True)]
+    assert [(model["id"], model["ready"]) for model in body["models"]] == [
+        ("live", False), ("small.en", False), ("base.en", True)
+    ]
+    assert [model["live"] for model in body["models"]] == [True, False, False]
     assert body["terms"] == ["Backend"]
     assert body["loaded"] is None
 
@@ -360,13 +363,17 @@ def test_remove_a_model(monkeypatch):
 def test_warm(monkeypatch, downloaded):
     warmed = []
     monkeypatch.setattr(voice, "warm", lambda name: warmed.append(name) or True)
-    assert api().post("/api/v1/ai/voice/warm/").json() == {"ready": True, "model": "small.en", "warming": True}
+    assert api().post("/api/v1/ai/voice/warm/").json() == {
+        "ready": True, "model": "small.en", "live": False, "warming": True
+    }
     assert warmed == ["small.en"]
 
 
 def test_warm_without_the_model(monkeypatch):
     monkeypatch.setattr(voice, "local_model_path", lambda name: None)
-    assert api().post("/api/v1/ai/voice/warm/").json() == {"ready": False, "model": "small.en", "warming": False}
+    assert api().post("/api/v1/ai/voice/warm/").json() == {
+        "ready": False, "model": "small.en", "live": False, "warming": False
+    }
 
 
 def test_transcribe(downloaded):
@@ -376,6 +383,19 @@ def test_transcribe(downloaded):
     assert streamed(response) == {"text": "Ship the Flux release"}
     assert "Acme" in downloaded[0]["terms"]
     assert len(downloaded[0]["samples"]) == pytest.approx(16000, abs=400)
+
+
+def test_transcribe_refuses_the_live_model(downloaded):
+    voice.update_settings(model="live")
+    response = transcribe_request(wav())
+    assert response.status_code == 400 and "live model" in response.json()["detail"]
+    assert downloaded == []
+
+
+def test_warm_says_the_live_model_is_live(monkeypatch, downloaded):
+    monkeypatch.setattr(voice, "warm", lambda name: True)
+    voice.update_settings(model="live")
+    assert api().post("/api/v1/ai/voice/warm/").json()["live"] is True
 
 
 def test_transcribe_without_the_model(monkeypatch):

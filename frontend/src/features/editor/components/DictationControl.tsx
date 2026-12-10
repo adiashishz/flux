@@ -9,13 +9,15 @@ export const DICTATE_LABEL = `Dictate (${isMac ? "⌘⇧M" : "Ctrl+Shift+M"})`
 interface DictationControlProps {
   state: DictationState
   seconds: number
+  /** The live model: the words are already in, so stopping only finishes them. */
+  live: boolean
   compact: boolean
   onToggle: () => void
   onCancel: () => void
 }
 
 /** The toolbar's end: a mic; while recording, the time, Stop and Cancel; then "Transcribing…". */
-export function DictationControl({ state, seconds, compact, onToggle, onCancel }: DictationControlProps) {
+export function DictationControl({ state, seconds, live, compact, onToggle, onCancel }: DictationControlProps) {
   const size = compact ? "size-6" : "size-7"
   // onMouseDown + preventDefault: the editor keeps its focus and cursor, where the text goes.
   const press = (action: () => void) => (event: React.MouseEvent) => {
@@ -31,10 +33,10 @@ export function DictationControl({ state, seconds, compact, onToggle, onCancel }
           <span className="sr-only">Recording</span>
           {formatSeconds(seconds)}
         </span>
-        <ControlButton label="Stop and transcribe" size={size} onMouseDown={press(onToggle)} className="text-danger hover:text-danger">
+        <ControlButton label={live ? "Stop dictation" : "Stop and transcribe"} size={size} onMouseDown={press(onToggle)} className="text-danger hover:text-danger">
           <Square size={12} fill="currentColor" />
         </ControlButton>
-        <ControlButton label="Cancel dictation" size={size} onMouseDown={press(onCancel)}>
+        <ControlButton label={live ? "Stop and drop the dimmed words" : "Cancel dictation"} size={size} onMouseDown={press(onCancel)}>
           <X size={14} />
         </ControlButton>
       </div>
@@ -45,7 +47,7 @@ export function DictationControl({ state, seconds, compact, onToggle, onCancel }
     return (
       <div className="ml-auto flex items-center gap-1.5 pr-1 text-xs text-text-3" role="status" aria-live="polite">
         <Loader2 size={13} className="animate-spin" />
-        {!compact && (state === "transcribing" ? "Transcribing…" : "Starting…")}
+        {!compact && (state === "starting" ? "Starting…" : live ? "Finishing…" : "Transcribing…")}
       </div>
     )
   }
