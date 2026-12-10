@@ -21,6 +21,8 @@ dependencies = [
     "mcp>=2.3.0",
     "markdown-it-py>=4.3.0",
     "faster-whisper>=1.2.1",
+    "sherpa-onnx>=1.12",
+    "websockets>=15",
 ]
 
 [dependency-groups]

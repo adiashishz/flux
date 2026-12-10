@@ -12,6 +12,14 @@ export const downloadModel = (id: VoiceModel["id"]) =>
 
 export const removeModel = (id: VoiceModel["id"]) => api.delete(`/ai/voice/models/${id}/`)
 
+/** Live dictation's socket (apps/ai/voice_socket.py), on the page's own host; the desktop shell adds its
+ * token to the handshake. */
+export const openLiveDictation = () => {
+  const url = new URL("/api/v1/ai/voice/live/", window.location.href)
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:"
+  return new WebSocket(url)
+}
+
 export const warm = () => api.post<VoiceWarmResult>(`/ai/voice/warm/`).then(r => r.data)
 
 /** The recording goes as the raw body. Whisper's own failure comes back as {"error"} with a 200 (the answer

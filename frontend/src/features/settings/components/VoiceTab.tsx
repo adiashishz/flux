@@ -11,8 +11,9 @@ const DESCRIPTION =
   "Dictate into notes. Speech is turned into text on this computer, so nothing you say leaves it. English only."
 
 const DETAILS: Record<VoiceModel["id"], string> = {
-  "small.en": "Fewer mistakes, best with names and technical words",
-  "base.en": "About twice as fast, a few more mistakes",
+  live: "Words appear as you speak, a few more mistakes",
+  "small.en": "Text appears when you stop, fewest mistakes, best with names and technical words",
+  "base.en": "Text appears when you stop, about twice as fast as Accurate",
 }
 
 interface VoiceTabProps {
@@ -25,7 +26,7 @@ interface VoiceTabProps {
   onExtraTerms: (terms: string) => void
 }
 
-/** Desktop app only: the Whisper models (download, choose, remove) and the words it should expect. */
+/** Desktop app only: the voice models (download, choose, remove) and the words Whisper should expect. */
 export function VoiceTab({ voice, failed, onChoose, onDownload, onRemove, removing, onExtraTerms }: VoiceTabProps) {
   const [removeId, setRemoveId] = useState<VoiceModel["id"] | null>(null)
 
@@ -44,8 +45,8 @@ export function VoiceTab({ voice, failed, onChoose, onDownload, onRemove, removi
       <p className="flex flex-wrap items-center gap-1.5 text-[13.5px] leading-[1.6] text-text-2">
         In a note, press the mic in the toolbar, <Kbd>{MOD_KEY.trim()}</Kbd>
         <Kbd>⇧</Kbd>
-        <Kbd>M</Kbd> or type <code className="font-mono text-[12.5px]">/dictate</code>. Talk, then stop: the text goes
-        in at the cursor. Punctuation is added for you.
+        <Kbd>M</Kbd> or type <code className="font-mono text-[12.5px]">/dictate</code>. With Live, words appear at the
+        cursor as you speak; with Accurate or Fast, talk, then stop, and the text goes in. Punctuation is added for you.
       </p>
 
       <div className="flex flex-col gap-2">
@@ -174,7 +175,7 @@ function ExtraTerms({ saved, terms, onSave }: { saved: string; terms: string[]; 
       </label>
       <p className="text-[13.5px] leading-[1.45] text-text-2">
         Names and jargon it might get wrong, separated by commas. Your tags, workspace and board names and recent card
-        titles are added for you.
+        titles are added for you. Accurate and Fast use them; Live doesn't take a word list.
       </p>
       <textarea
         id="voice-extra-terms"

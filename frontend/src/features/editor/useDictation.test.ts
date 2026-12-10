@@ -20,4 +20,15 @@ describe("spacedDictation", () => {
     expect(spacedDictation("", "Ship it.")).toBe("Ship it.")
     expect(spacedDictation(" ", "Ship it.")).toBe("Ship it.")
   })
+
+  it("keeps the space or punctuation live dictation's later parts start with", () => {
+    expect(spacedDictation("e", " board")).toBe(" board")
+    expect(spacedDictation("a", ". Then ship")).toBe(". Then ship")
+    expect(spacedDictation("a", ", add")).toBe(", add")
+  })
+
+  it("doesn't double a space", () => {
+    expect(spacedDictation(" ", " board")).toBe("board")
+    expect(spacedDictation("", " board")).toBe("board")
+  })
 })

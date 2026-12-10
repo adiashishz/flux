@@ -380,9 +380,11 @@ export interface Backlink extends CardRef {
 
 /** Dictation (desktop app): one speech-to-text model, downloaded on demand. */
 export interface VoiceModel {
-  id: "small.en" | "base.en"
-  /** Accurate or Fast. */
+  id: "live" | "small.en" | "base.en"
+  /** Live, Accurate or Fast. */
   label: string
+  /** Words appear while the user speaks (the others transcribe when they stop). */
+  live: boolean
   size_mb: number
   ready: boolean
   downloading: boolean
@@ -404,5 +406,7 @@ export interface VoiceWarmResult {
   /** false: the chosen model isn't downloaded. */
   ready: boolean
   model: VoiceModel["id"]
+  /** The live model: dictate over its socket instead of recording. */
+  live: boolean
   warming: boolean
 }

@@ -47,5 +47,5 @@ export function useDictationSource(enabled: boolean) {
     mutationFn: voiceApi.transcribe,
     meta: { silentError: true, noRetry: true },
   })
-  return enabled ? { warm, transcribe } : undefined
+  return enabled ? { warm, transcribe, openLive: voiceApi.openLiveDictation } : undefined
 }

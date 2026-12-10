@@ -51,11 +51,12 @@ def serve():
     call_command("migrate", interactive=False, verbosity=1)
 
     from apps.ai.mcp_server import with_connector
+    from apps.ai.voice_socket import with_live_dictation
     from config.asgi import application
 
     print(f"Flux backend on http://127.0.0.1:{settings.DESKTOP_PORT} (MCP connector at /mcp)", flush=True)
     uvicorn.run(
-        with_connector(application, settings.MCP_KEY),
+        with_connector(with_live_dictation(application), settings.MCP_KEY),
         host="127.0.0.1",
         port=settings.DESKTOP_PORT,
         access_log=False,

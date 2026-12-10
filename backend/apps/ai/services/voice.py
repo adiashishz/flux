@@ -1,4 +1,8 @@
-"""Dictation (desktop app): speech to text on this computer with faster-whisper (Whisper, English only).
+"""Dictation (desktop app): speech to text on this computer, English only. Two kinds of model:
+
+- Whisper (faster-whisper, "Accurate" and "Fast"): the recording is transcribed once the user stops.
+- Live (NVIDIA's Nemotron streaming model through sherpa-onnx): words appear while the user speaks, over a
+  WebSocket (services/voice_live.py, voice_socket.py).
 
 - Models download on demand from Hugging Face into DATA_DIR/models/whisper (Settings → Voice), in the
   background; their progress comes from huggingface_hub's own byte counts.
@@ -8,6 +12,7 @@
 - One transcription runs at a time. Callers run it off Django's shared sync thread (see api/v1/voice.py).
 - Flux's own words (the extra words from Settings, tags, workspace and board names, recent card titles) go in
   Whisper's prompt, which steers it towards them: "Docker" and "Postgres" instead of "doctor" and "post Chris".
+  The live model takes no prompt.
 - Quiet recordings are raised to a level Whisper handles well (as floating_ai does for laptop microphones).
 
 The settings (which model, extra words) live in DATA_DIR/voice.json.
@@ -32,9 +37,37 @@ TARGET_PEAK = 0.5
 MAX_GAIN = 40.0
 RECENT_TITLES = 40
 
+# What each kind of model needs on disk, and what to fetch for it (faster_whisper.utils.download_model hides
+# the progress, so we call huggingface_hub ourselves).
+WHISPER_FILES = ("model.bin", "config.json", "tokenizer.json")
+WHISPER_PATTERNS = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
+LIVE_FILES = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+
 MODELS = {
-    "small.en": {"label": "Accurate", "repo": "Systran/faster-whisper-small.en", "size_mb": 462},
-    "base.en": {"label": "Fast", "repo": "Systran/faster-whisper-base.en", "size_mb": 141},
+    "live": {
+        "label": "Live",
+        "engine": "live",
+        "repo": "csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25",
+        "size_mb": 662,
+        "files": LIVE_FILES,
+        "patterns": list(LIVE_FILES),
+    },
+    "small.en": {
+        "label": "Accurate",
+        "engine": "whisper",
+        "repo": "Systran/faster-whisper-small.en",
+        "size_mb": 462,
+        "files": WHISPER_FILES,
+        "patterns": WHISPER_PATTERNS,
+    },
+    "base.en": {
+        "label": "Fast",
+        "engine": "whisper",
+        "repo": "Systran/faster-whisper-base.en",
+        "size_mb": 141,
+        "files": WHISPER_FILES,
+        "patterns": WHISPER_PATTERNS,
+    },
 }
 DEFAULT_MODEL = "small.en"
 SETTINGS_FILE = "voice.json"
@@ -84,19 +117,23 @@ def _repo_dir(name):
     return models_dir() / ("models--" + MODELS[name]["repo"].replace("/", "--"))
 
 
-MODEL_FILES = ("model.bin", "config.json", "tokenizer.json")
+def is_live(name):
+    return MODELS[name]["engine"] == "live"
 
 
 def local_model_path(name):
     """The downloaded model's folder, or None. A download cut short (the app closed) leaves a snapshot folder
-    without model.bin, which huggingface_hub moves in only once it's complete: that isn't a model."""
-    from faster_whisper.utils import download_model
+    without its big file, which huggingface_hub moves in only once it's complete: that isn't a model."""
+    import huggingface_hub
 
+    info = MODELS[name]
     try:
-        path = download_model(MODELS[name]["repo"], local_files_only=True, cache_dir=str(models_dir()))
+        path = huggingface_hub.snapshot_download(
+            info["repo"], cache_dir=str(models_dir()), local_files_only=True, allow_patterns=info["patterns"]
+        )
     except Exception:  # not downloaded (huggingface_hub raises its own errors)
         return None
-    return path if all((Path(path) / file).exists() for file in MODEL_FILES) else None
+    return path if all((Path(path) / file).exists() for file in info["files"]) else None
 
 
 def _size_on_disk(folder):
@@ -104,9 +141,6 @@ def _size_on_disk(folder):
         return 0
     return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file() and not path.is_symlink())
 
-
-# What faster_whisper.utils.download_model fetches (it hides the progress, so we call huggingface_hub ourselves).
-DOWNLOAD_PATTERNS = ["config.json", "preprocessor_config.json", "model.bin", "tokenizer.json", "vocabulary.*"]
 
 _downloads = {}  # name -> {"error": str | None, "done": bytes, "total": bytes}
 _downloads_lock = threading.Lock()
@@ -150,7 +184,7 @@ def _download(name):
         huggingface_hub.snapshot_download(
             MODELS[name]["repo"],
             cache_dir=str(models_dir()),
-            allow_patterns=DOWNLOAD_PATTERNS,
+            allow_patterns=MODELS[name]["patterns"],
             tqdm_class=_progress_bar(name),
         )
         error = None
@@ -196,8 +230,8 @@ def _shared_blobs(name):
 
 
 def remove_model(name):
-    """Delete a downloaded model (Settings → Voice), unloading it first. Its shared files go too, unless the
-    other model links to them."""
+    """Delete a downloaded model (Settings → Voice), unloading it first. Its shared files go too, unless
+    another model links to them."""
     if name not in MODELS:
         raise VoiceError("Unknown model.")
     with _downloads_lock:
@@ -225,6 +259,7 @@ def model_status(name):
     return {
         "id": name,
         "label": info["label"],
+        "live": info["engine"] == "live",
         "size_mb": info["size_mb"],
         "ready": ready,
         "downloading": downloading,
@@ -241,17 +276,28 @@ _unload_timer = None
 
 
 def _load(name):
-    from faster_whisper import WhisperModel
-
+    """The model, loaded (one at a time: loading another drops the last). Call it under _engine_lock."""
     if _loaded["name"] == name:
         return _loaded["model"]
     path = local_model_path(name)
     if not path:
         raise VoiceError(f"The {MODELS[name]['label'].lower()} voice model isn't downloaded yet. Get it in Settings → Voice.")
     _loaded.update(name=None, model=None)  # drop the old one before loading the next
-    model = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=min(8, os.cpu_count() or 4))
+    if is_live(name):
+        from apps.ai.services import voice_live
+
+        model = voice_live.open_recognizer(path)
+    else:
+        from faster_whisper import WhisperModel
+
+        model = WhisperModel(path, device="cpu", compute_type="int8", cpu_threads=min(8, os.cpu_count() or 4))
     _loaded.update(name=name, model=model)
     return model
+
+
+def touch():
+    """The loaded model was just used: it stays loaded for another IDLE_UNLOAD_SECONDS."""
+    _loaded["used"] = time.monotonic()
 
 
 def _schedule_unload():
@@ -383,8 +429,10 @@ def prompt(terms):
 # --- transcription ----------------------------------------------------------------------------------------
 
 def transcribe(samples, terms, name=None):
-    """Text for prepared samples. Blocks for a second or a few: call it off the request thread."""
+    """Text for prepared samples (Whisper). Blocks for a second or a few: call it off the request thread."""
     name = name or read_settings()["model"]
+    if is_live(name):
+        raise VoiceError("The live model doesn't take recordings. Choose Accurate or Fast in Settings → Voice.")
     with _engine_lock:
         model = _load(name)
         segments, _ = model.transcribe(

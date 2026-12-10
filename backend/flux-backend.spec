@@ -33,12 +33,16 @@ hiddenimports = (
     + collect_submodules("mcp.server")
     + collect_submodules("mcp.shared")
     + collect_submodules("mcp_types")
+    # uvicorn picks its WebSocket protocol (live dictation, apps/ai/voice_socket.py) at runtime.
+    + collect_submodules("websockets")
     + ["psycopg", "psycopg_binary"]
 )
 
 # Embeddings (fastembed on onnxruntime) and dictation (faster-whisper on CTranslate2, PyAV for the audio;
-# faster_whisper ships its VAD model as a data file).
-for package in ("fastembed", "onnxruntime", "tokenizers", "py_rust_stemmers", "faster_whisper", "ctranslate2", "av"):
+# faster_whisper ships its VAD model as a data file; live dictation is sherpa-onnx, with its own onnxruntime).
+for package in (
+    "fastembed", "onnxruntime", "tokenizers", "py_rust_stemmers", "faster_whisper", "ctranslate2", "av", "sherpa_onnx"
+):
     pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
     datas += pkg_datas
     binaries += pkg_binaries

@@ -7,6 +7,7 @@ import { Markdown } from "@tiptap/markdown"
 import { NoteLink } from "../extensions/NoteLink"
 import { LinkSuggestion, type LinkProvider } from "../extensions/LinkSuggestion"
 import { SlashCommands } from "../extensions/SlashCommands"
+import { DictationPreview, charBeforeCursor, setDictationPreview } from "../extensions/DictationPreview"
 import { spacedDictation, useDictation, type DictationSource } from "../useDictation"
 import { DictationControl } from "./DictationControl"
 
@@ -103,9 +104,15 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
   // The extensions are made once per editor, so they read the toggle through a ref.
   const dictateRef = useRef<(() => void) | null>(null)
   const editorRef = useRef<Editor | null>(null)
-  const dictate = useDictation(editable ? dictation : undefined, (text) => {
-    if (editorRef.current) insertDictation(editorRef.current, text)
-  })
+  const dictate = useDictation(
+    editable ? dictation : undefined,
+    (text) => {
+      if (editorRef.current) insertDictation(editorRef.current, text)
+    },
+    (text) => {
+      if (editorRef.current) setDictationPreview(editorRef.current, text)
+    },
+  )
   useEffect(() => {
     dictateRef.current = dictate.available ? dictate.toggle : null
   })
@@ -123,6 +130,7 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
       LinkSuggestion.configure({ provider: linkProvider ?? { current: null } }),
       SlashCommands.configure({ provider: linkProvider ?? { current: null }, dictate: dictateRef }),
       DictationShortcut.configure({ toggle: dictateRef }),
+      DictationPreview,
     ],
     content: '',
     onCreate({ editor }) {
@@ -179,6 +187,7 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
           <DictationControl
             state={dictate.state}
             seconds={dictate.seconds}
+            live={dictate.live}
             compact={compact}
             onToggle={dictate.toggle}
             onCancel={dictate.cancel}
@@ -192,9 +201,8 @@ export function TipTapEditor({ value, onChange, onLoad, linkProvider, editable =
 
 /** Dictated text goes in at the cursor as plain text, with a space if it would touch the word before. */
 function insertDictation(editor: Editor, text: string) {
-  const { $from } = editor.state.selection
-  const before = $from.parent.textBetween(Math.max(0, $from.parentOffset - 1), $from.parentOffset, undefined, " ")
-  editor.chain().focus().insertContent({ type: "text", text: spacedDictation(before, text) }).run()
+  const spaced = spacedDictation(charBeforeCursor(editor.state), text)
+  if (spaced) editor.chain().focus().insertContent({ type: "text", text: spaced }).run()
 }
 
 /** Loads the stored value: TipTap JSON (current format), else legacy markdown, else plain text. */

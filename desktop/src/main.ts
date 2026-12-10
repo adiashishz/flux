@@ -212,8 +212,11 @@ async function launch() {
   setMenu()
   registerIpc()
 
-  // Every request the window makes to the backend carries this launch's token; nothing else has it.
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${ORIGIN}/*`] }, (details, callback) => {
+  // Every request the window makes to the backend carries this launch's token; nothing else has it. The
+  // WebSocket handshake too (live dictation): its URL is ws://, which the http:// pattern doesn't match.
+  const socketOrigin = ORIGIN.replace(/^http/, "ws")
+  const backendUrls = [`${ORIGIN}/*`, `${socketOrigin}/*`]
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: backendUrls }, (details, callback) => {
     callback({ requestHeaders: { ...details.requestHeaders, "X-Flux-Token": backend.token } })
   })
 
