@@ -31,6 +31,10 @@ export const stickNote = (cardId: string) => bridge().stickNote(cardId)
 
 export const unstickNote = (cardId: string) => bridge().unstickNote(cardId)
 
+export const getStickyWorkspaces = () => bridge().getStickyWorkspaces()
+
+export const setStickyWorkspaces = (on: boolean) => bridge().setStickyWorkspaces(on)
+
 export const openInMain = (cardId: string) => bridge().openInMain(cardId)
 
 export const takePendingOpen = () => bridge().takePendingOpen()
