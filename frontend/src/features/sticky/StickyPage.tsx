@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
-import { FileText, SquareArrowOutUpRight, X } from "lucide-react"
+import { FileText, Layers, SquareArrowOutUpRight, X } from "lucide-react"
 import { useCard, useCardLookup, useCreateCard, useUpdateCard } from "@/hooks/queries/useCards"
 import { useCreateNote } from "@/hooks/queries/useNotes"
 import { useDictationSource } from "@/hooks/queries/useVoice"
@@ -69,6 +69,17 @@ export function StickyPage() {
           card.column_id ? createCardAsync({ columnId: card.column_id, title: name }) : createNoteAsync(name),
       }
     : null
+
+  // "Show on every workspace": off until turned on here; the shell remembers it with the sticky's place.
+  // null where the desktop can't do it (native Wayland, Windows), and the button is hidden.
+  const [allWorkspaces, setAllWorkspaces] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!desktopApi.isDesktop()) return
+    void desktopApi.getStickyWorkspaces().then((state) => setAllWorkspaces(state?.supported ? state.allWorkspaces : null))
+  }, [])
+  async function toggleAllWorkspaces() {
+    setAllWorkspaces(await desktopApi.setStickyWorkspaces(!allWorkspaces))
+  }
 
   // Dictation like in the note panel (there's no Settings in this window: a missing model's toast says where).
   const dictation = useDictationSource(desktopApi.isDesktop())
@@ -178,6 +189,15 @@ export function StickyPage() {
         >
           <span className="sr-only">{saveFailed ? "Not saved" : saving ? "Saving" : "Saved"}</span>
         </span>
+        {allWorkspaces !== null && (
+          <HeaderButton
+            label={allWorkspaces ? "On every workspace (click to keep it on this one)" : "Show on every workspace"}
+            pressed={allWorkspaces}
+            onClick={toggleAllWorkspaces}
+          >
+            <Layers size={13} />
+          </HeaderButton>
+        )}
         {card && (
           <HeaderButton label="Open in Flux" onClick={() => desktopApi.openInMain(card.id)}>
             <SquareArrowOutUpRight size={13} />
@@ -255,15 +275,28 @@ export function StickyPage() {
   )
 }
 
-function HeaderButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function HeaderButton({
+  label,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string
+  /** A switch: shown highlighted while on */
+  pressed?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-pressed={pressed}
       title={label}
       className={cn(
         "grid size-6.5 shrink-0 place-items-center rounded-md text-text-3 transition-colors hover:bg-hover hover:text-text",
+        pressed && "bg-brand-soft text-brand-ink hover:bg-brand-soft hover:text-brand-ink",
         NO_DRAG
       )}
     >

@@ -3,7 +3,7 @@ import fs from "node:fs"
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from "electron"
 import { Backend, BackendError, ORIGIN } from "./backend"
 import { getAutostart, MINIMIZED_FLAG, setAutostart } from "./autostart"
-import { closeSticky, openSticky, restoreStickies, stuckIds } from "./stickies"
+import { closeSticky, openSticky, restoreStickies, setStickyWorkspaces, stickyWorkspaces, stuckIds } from "./stickies"
 import {
   aiEnvironment,
   getAiSettings,
@@ -190,6 +190,11 @@ function registerIpc() {
   ipcMain.handle("flux:sticky-close", (_event, cardId: unknown) => {
     if (typeof cardId === "string") closeSticky(cardId)
   })
+  // A sticky's "show on every workspace" switch; it only ever changes its own window.
+  ipcMain.handle("flux:sticky-workspaces", (event) => stickyWorkspaces(BrowserWindow.fromWebContents(event.sender)))
+  ipcMain.handle("flux:sticky-set-workspaces", (event, on: unknown) =>
+    setStickyWorkspaces(BrowserWindow.fromWebContents(event.sender), on === true)
+  )
   // A sticky saved its note: the other windows refresh what they show of it.
   ipcMain.on("flux:card-saved", (event, cardId: unknown) => {
     if (typeof cardId !== "string") return

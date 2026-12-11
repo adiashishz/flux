@@ -28,6 +28,11 @@ export interface DesktopAutostart {
   available: boolean
 }
 
+export interface StickyWorkspaces {
+  supported: boolean
+  allWorkspaces: boolean
+}
+
 export interface FluxDesktopBridge {
   getInfo(): Promise<DesktopInfo>
   getAiSettings(): Promise<DesktopAiSettings>
@@ -42,6 +47,10 @@ export interface FluxDesktopBridge {
   /** Stick a note, or bring its sticky forward if it already is */
   stickNote(cardId: string): Promise<void>
   unstickNote(cardId: string): Promise<void>
+  /** From a sticky: whether it can be shown on every workspace (X11, macOS) and whether it is (null elsewhere) */
+  getStickyWorkspaces(): Promise<StickyWorkspaces | null>
+  /** From a sticky: show it on every workspace, or only on the current one; returns the new state */
+  setStickyWorkspaces(on: boolean): Promise<boolean>
   /** From a sticky: show the card in the main window (reopening it if it was closed) */
   openInMain(cardId: string): Promise<void>
   /** The card a sticky asked to open while the main window was closed, once */

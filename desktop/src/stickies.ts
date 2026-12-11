@@ -11,6 +11,8 @@ import { app, BrowserWindow, screen, type Rectangle } from "electron"
 interface Saved {
   cardId: string
   bounds: Rectangle
+  /** Shown on every workspace instead of the one it was opened on (off unless turned on in the sticky). */
+  allWorkspaces?: boolean
 }
 
 const WIDTH = 360
@@ -18,6 +20,8 @@ const HEIGHT = 440
 const file = () => path.join(app.getPath("userData"), "stickies.json")
 
 const windows = new Map<string, BrowserWindow>()
+/** Each sticky's "show on every workspace" switch, keyed by its window. */
+const workspaceSwitches = new WeakMap<BrowserWindow, { get: () => boolean; set: (on: boolean) => boolean }>()
 let saved: Saved[] = read()
 let writeTimer: NodeJS.Timeout | undefined
 
@@ -53,6 +57,16 @@ function onScreen(bounds: Rectangle) {
   )
 }
 
+/**
+ * Whether a window can be put on every workspace: X11 (which Flux uses on a Wayland session, see main.ts) and
+ * macOS. Native Wayland and Windows have no such call, so the sticky hides the button there.
+ */
+export function workspacesSupported() {
+  if (process.platform === "darwin") return true
+  if (process.platform !== "linux") return false
+  return process.env.XDG_SESSION_TYPE !== "wayland" || process.argv.includes("--ozone-platform=x11")
+}
+
 /** The card ids that are stuck right now. */
 export function stuckIds(): string[] {
   return [...windows.keys()]
@@ -71,7 +85,7 @@ interface Options {
 }
 
 /** Stick a note to the screen, or bring its sticky to the front if it is already stuck. */
-export function openSticky(cardId: string, options: Options, bounds?: Rectangle) {
+export function openSticky(cardId: string, options: Options, restoring?: Saved) {
   const existing = windows.get(cardId)
   if (existing) {
     if (existing.isMinimized()) existing.restore()
@@ -80,7 +94,9 @@ export function openSticky(cardId: string, options: Options, bounds?: Rectangle)
     return
   }
 
-  const remembered = bounds ?? saved.find((s) => s.cardId === cardId)?.bounds
+  const entry = restoring ?? saved.find((s) => s.cardId === cardId)
+  const remembered = entry?.bounds
+  let allWorkspaces = !!entry?.allWorkspaces && workspacesSupported()
   const place = remembered && onScreen(remembered) ? remembered : defaultBounds()
   const win = new BrowserWindow({
     ...place,
@@ -102,10 +118,14 @@ export function openSticky(cardId: string, options: Options, bounds?: Rectangle)
   // "floating" keeps it above ordinary windows (needs XWayland on GNOME; see main.ts).
   win.setAlwaysOnTop(true, "floating")
   options.guard(win)
-  win.once("ready-to-show", () => win.show())
+  win.once("ready-to-show", () => {
+    win.show()
+    // After show: X11 window managers act on the workspace hint of a mapped window.
+    if (allWorkspaces) win.setVisibleOnAllWorkspaces(true)
+  })
 
   const remember = () => {
-    const entry = { cardId, bounds: win.getNormalBounds() }
+    const entry: Saved = { cardId, bounds: win.getNormalBounds(), ...(allWorkspaces && { allWorkspaces }) }
     saved = [...saved.filter((s) => s.cardId !== cardId), entry]
     write()
   }
@@ -122,9 +142,30 @@ export function openSticky(cardId: string, options: Options, bounds?: Rectangle)
   })
 
   windows.set(cardId, win)
+  workspaceSwitches.set(win, {
+    get: () => allWorkspaces,
+    set: (on) => {
+      allWorkspaces = on && workspacesSupported()
+      win.setVisibleOnAllWorkspaces(allWorkspaces)
+      remember()
+      return allWorkspaces
+    },
+  })
   remember()
   win.loadURL(options.url)
   options.onChange()
+}
+
+/** The sticky's workspace setting, for its own window (null when the window isn't a sticky). */
+export function stickyWorkspaces(win: BrowserWindow | null) {
+  const toggle = win && workspaceSwitches.get(win)
+  return toggle ? { supported: workspacesSupported(), allWorkspaces: toggle.get() } : null
+}
+
+/** Show a sticky on every workspace, or only on the one you're on; returns the new state. */
+export function setStickyWorkspaces(win: BrowserWindow | null, on: boolean) {
+  const toggle = win && workspaceSwitches.get(win)
+  return toggle ? toggle.set(on) : false
 }
 
 export function closeSticky(cardId: string) {
@@ -133,5 +174,5 @@ export function closeSticky(cardId: string) {
 
 /** Reopen the notes that were stuck when Flux last quit. */
 export function restoreStickies(options: (cardId: string) => Options) {
-  for (const { cardId, bounds } of read()) openSticky(cardId, options(cardId), bounds)
+  for (const entry of read()) openSticky(entry.cardId, options(entry.cardId), entry)
 }

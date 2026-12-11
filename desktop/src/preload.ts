@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld("fluxDesktop", {
   getStickies: () => ipcRenderer.invoke("flux:sticky-list"),
   stickNote: (cardId: string) => ipcRenderer.invoke("flux:sticky-open", cardId),
   unstickNote: (cardId: string) => ipcRenderer.invoke("flux:sticky-close", cardId),
+  getStickyWorkspaces: () => ipcRenderer.invoke("flux:sticky-workspaces"),
+  setStickyWorkspaces: (on: boolean) => ipcRenderer.invoke("flux:sticky-set-workspaces", on),
   openInMain: (cardId: string) => ipcRenderer.invoke("flux:open-in-main", cardId),
   takePendingOpen: () => ipcRenderer.invoke("flux:take-pending-open"),
   cardSaved: (cardId: string) => ipcRenderer.send("flux:card-saved", cardId),
